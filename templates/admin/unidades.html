@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Unidades de Saúde{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">&#127973; Unidades de Saúde</h2>
+    <a href="{{ url_for('admin.nova_unidade') }}" class="btn btn-success">+ Nova Unidade</a>
+</div>
+
+<!-- ═══ Filtros ═══ -->
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="GET" class="filter-form" style="flex-wrap:wrap; gap:.75rem;">
+            <input type="text" name="q" value="{{ q }}"
+                   placeholder="&#128269; Buscar por nome, CNES ou gestora…"
+                   class="form-control" style="flex:3; min-width:220px;">
+            <select name="status" class="form-control" style="flex:1; min-width:130px;">
+                <option value="">Todos os status</option>
+                <option value="ativo"   {% if status_f == 'ativo'   %}selected{% endif %}>Ativo</option>
+                <option value="inativo" {% if status_f == 'inativo' %}selected{% endif %}>Inativo</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            {% if q or status_f %}
+            <a href="{{ url_for('admin.unidades') }}" class="btn btn-outline">Limpar</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- ═══ Contador ═══ -->
+<p class="text-muted mb-2" style="font-size:.9rem;">{{ total }} unidade{{ 's' if total != 1 }} encontrada{{ 's' if total != 1 }}.</p>
+
+<!-- ═══ Tabela ═══ -->
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>CNES</th>
+                    <th>Nome</th>
+                    <th>Gestora</th>
+                    <th style="text-align:center;">Status</th>
+                    <th style="text-align:center;">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in paginacao.items %}
+                <tr>
+                    <td><code>{{ u.cnes }}</code></td>
+                    <td>{{ u.nome }}</td>
+                    <td style="font-size:.85rem; color:#555;">{{ u.gestora or '—' }}</td>
+                    <td style="text-align:center;">
+                        {% if u.ativo %}
+                        <span class="badge badge-success">Ativo</span>
+                        {% else %}
+                        <span class="badge badge-danger">Inativo</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:center; white-space:nowrap;">
+                        <a href="{{ url_for('admin.editar_unidade', uid=u.id) }}"
+                           class="btn btn-sm btn-info" title="Editar">✎ Editar</a>
+                        <a href="{{ url_for('admin.toggle_unidade', uid=u.id) }}"
+                           class="btn btn-sm {% if u.ativo %}btn-warning{% else %}btn-success{% endif %}"
+                           onclick="return confirm('Confirmar ação?')">
+                            {% if u.ativo %}✖ Desativar{% else %}✔ Ativar{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-4">Nenhuma unidade encontrada.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ═══ Paginação ═══ -->
+{% if paginacao.pages > 1 %}
+<nav class="pagination-nav mt-3">
+    {% if paginacao.has_prev %}
+    <a href="{{ url_for('admin.unidades', page=paginacao.prev_num, q=q, status=status_f) }}"
+       class="btn btn-outline-secondary btn-sm">‹ Anterior</a>
+    {% endif %}
+    <span class="text-muted px-3">Página {{ paginacao.page }} de {{ paginacao.pages }}</span>
+    {% if paginacao.has_next %}
+    <a href="{{ url_for('admin.unidades', page=paginacao.next_num, q=q, status=status_f) }}"
+       class="btn btn-outline-secondary btn-sm">Próxima ›</a>
+    {% endif %}
+</nav>
+{% endif %}
+{% endblock %}

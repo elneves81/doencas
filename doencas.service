@@ -1,0 +1,31 @@
+[Unit]
+Description=SaúdeGRP — Suspeição de Doenças
+After=network.target
+
+[Service]
+Type=simple
+User=server
+Group=server
+WorkingDirectory=/home/server/Documentos/doencas
+
+# Carrega variáveis de ambiente do .env
+EnvironmentFile=/home/server/Documentos/doencas/.env
+
+ExecStart=/home/server/Documentos/doencas/venv/bin/gunicorn \
+    --workers 4 \
+    --bind 0.0.0.0:5050 \
+    --timeout 120 \
+    --access-logfile /home/server/Documentos/doencas/logs/access.log \
+    --error-logfile /home/server/Documentos/doencas/logs/error.log \
+    --preload \
+    app:app
+
+Restart=always
+RestartSec=5
+
+# Limites de segurança
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

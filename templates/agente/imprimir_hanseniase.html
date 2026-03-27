@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Questionário de Suspeição de Hanseníase — {{ form.paciente.nome }}</title>
+    <style>
+        /* ═══ RESET & BASE ═══ */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Arial', 'Helvetica', sans-serif;
+            font-size: 11pt;
+            color: #1a1a1a;
+            background: #fff;
+        }
+
+        /* ═══ TELA: toolbar de ações ═══ */
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 12px 24px;
+            background: #1a3a5c;
+            color: #fff;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .toolbar h2 { font-size: 1rem; font-weight: 600; flex: 1; }
+        .toolbar .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: .9rem;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .btn-print  { background: #fff; color: #1a3a5c; }
+        .btn-pdf    { background: #e53e3e; color: #fff; }
+        .btn-back   { background: rgba(255,255,255,.15); color: #fff; }
+        .btn:hover  { opacity: .88; }
+
+        /* ═══ DOCUMENTO ═══ */
+        .documento {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 24px auto;
+            padding: 14mm 16mm 16mm;
+            background: #fff;
+            box-shadow: 0 4px 24px rgba(0,0,0,.12);
+            border-radius: 4px;
+        }
+
+        /* ═══ CABEÇALHO ═══ */
+        .cab {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 3px solid #1a3a5c;
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+        }
+        .cab-logo { height: 56px; width: auto; }
+        .cab-center { text-align: center; flex: 1; padding: 0 16px; }
+        .cab-prefeitura {
+            font-size: 8.5pt;
+            color: #555;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+        .cab-title {
+            font-size: 15pt;
+            font-weight: 700;
+            color: #1a3a5c;
+            line-height: 1.2;
+            margin-top: 3px;
+        }
+        .cab-subtitle { font-size: 8pt; color: #777; margin-top: 2px; }
+        .cab-saude-logo { height: 52px; width: auto; }
+
+        /* ═══ IDENTIFICAÇÃO ═══ */
+        .id-grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 4px 12px;
+            margin-bottom: 10px;
+        }
+        .id-line { display: flex; align-items: flex-end; gap: 6px; }
+        .id-label { font-size: 9.5pt; font-weight: 600; white-space: nowrap; }
+        .id-value {
+            flex: 1;
+            border-bottom: 1px solid #333;
+            font-size: 9.5pt;
+            padding-bottom: 1px;
+            min-width: 80px;
+        }
+        .id-row-full { grid-column: 1 / -1; }
+
+        /* ═══ INSTRUÇÃO ═══ */
+        .instrucao {
+            font-size: 10pt;
+            font-style: italic;
+            color: #333;
+            margin: 8px 0 10px;
+            padding: 6px 10px;
+            border-left: 3px solid #1a3a5c;
+            background: #f7f9fc;
+        }
+
+        /* ═══ QUESTÕES ═══ */
+        .questoes-tabela { width: 100%; border-collapse: collapse; }
+        .questoes-tabela tr:nth-child(odd)  td { background: #e8edf4; }
+        .questoes-tabela tr:nth-child(even) td { background: #f5f7fb; }
+
+        .q-num {
+            width: 34px;
+            text-align: center;
+            font-weight: 700;
+            font-size: 11pt;
+            color: #fff;
+            background: #1a3a5c !important;
+            padding: 6px 4px;
+        }
+        .q-texto {
+            padding: 6px 10px;
+            font-size: 9.5pt;
+            line-height: 1.35;
+        }
+        .q-marca {
+            width: 36px;
+            text-align: center;
+            padding: 4px;
+        }
+        .circulo {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 1.5px solid #333;
+            background: #fff;
+            position: relative;
+        }
+        .circulo.marcado {
+            background: #1a3a5c;
+            border-color: #1a3a5c;
+        }
+        .circulo.marcado::after {
+            content: '✕';
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            line-height: 1;
+        }
+
+        /* ═══ RESULTADO SUSPEIÇÃO ═══ */
+        .resultado {
+            margin-top: 14px;
+            padding: 10px 14px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .resultado-nenhum { background: #f0f0f0; border: 1.5px solid #aaa; }
+        .resultado-baixo  { background: #fff8e1; border: 1.5px solid #f6c020; }
+        .resultado-medio  { background: #fff3e0; border: 1.5px solid #ff9800; }
+        .resultado-alto   { background: #fdecea; border: 1.5px solid #e53e3e; }
+
+        .resultado-label { font-size: 9pt; color: #555; }
+        .resultado-nivel {
+            font-size: 13pt;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .resultado-count {
+            font-size: 9pt;
+            color: #555;
+            margin-left: auto;
+        }
+
+        /* ═══ OBSERVAÇÕES ═══ */
+        .obs-box {
+            margin-top: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 8px 10px;
+        }
+        .obs-titulo { font-size: 9pt; font-weight: 700; color: #555; margin-bottom: 4px; }
+        .obs-texto { font-size: 9.5pt; min-height: 32px; }
+
+        /* ═══ RODAPÉ ═══ */
+        .rodape {
+            margin-top: 20px;
+            padding-top: 10px;
+            border-top: 2px solid #1a3a5c;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .rodape-info { font-size: 7.5pt; color: #555; line-height: 1.6; }
+        .rodape-info strong { display: block; color: #1a3a5c; font-size: 8.5pt; }
+        .rodape-logo { height: 38px; }
+        .rodape-agente {
+            font-size: 8pt;
+            color: #333;
+            text-align: right;
+        }
+
+        /* ═══ DATA ═══ */
+        .data-preench {
+            text-align: right;
+            font-size: 8.5pt;
+            color: #555;
+            margin-top: 8px;
+        }
+
+        /* ═══ ASSINATURA ═══ */
+        .assinatura {
+            margin-top: 22px;
+            display: flex;
+            justify-content: flex-end;
+        }
+        .assinatura-linha {
+            width: 260px;
+            text-align: center;
+        }
+        .assinatura-linha hr { border: none; border-top: 1px solid #333; margin-bottom: 4px; }
+        .assinatura-linha p { font-size: 8.5pt; color: #444; }
+
+        /* ═══ PRINT ═══ */
+        @media print {
+            .toolbar { display: none !important; }
+            body { background: #fff; }
+            .documento {
+                margin: 0;
+                padding: 10mm 14mm 14mm;
+                box-shadow: none;
+                border-radius: 0;
+                width: 100%;
+                min-height: auto;
+            }
+            @page {
+                size: A4;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ═══ TOOLBAR (apenas na tela) ═══ -->
+<div class="toolbar no-print">
+    <h2>Visualização do Formulário — {{ form.paciente.nome }}</h2>
+    <button class="btn btn-print" onclick="window.print()">🖨️ Imprimir</button>
+    <button class="btn btn-pdf"   onclick="gerarPDF()">📄 Exportar PDF</button>
+    {% if admin_view is defined and admin_view %}
+    <a href="{{ url_for('admin.detalhe_paciente', pid=form.paciente_id) }}" class="btn btn-back">← Voltar</a>
+    {% else %}
+    <a href="{{ url_for('agente.detalhe_hanseniase', fid=form.id) }}" class="btn btn-back">← Voltar</a>
+    {% endif %}
+</div>
+
+<!-- ═══ DOCUMENTO A4 ═══ -->
+<div class="documento" id="documento">
+
+    <!-- CABEÇALHO -->
+    <div class="cab">
+        <img src="{{ url_for('static', filename='icons/logo-sivd-main.png') }}"
+             alt="SIVD" class="cab-logo"
+             onerror="this.style.display='none'">
+        <div class="cab-center">
+            <div class="cab-prefeitura">Prefeitura Municipal de Guarapuava — Secretaria Municipal de Saúde</div>
+            <div class="cab-title">Questionário de Suspeição de Hanseníase</div>
+            <div class="cab-subtitle">Secretaria Municipal de Saúde — Guarapuava, PR</div>
+        </div>
+    </div>
+
+    <!-- IDENTIFICAÇÃO -->
+    <div class="id-grid">
+        <div class="id-line id-row-full">
+            <span class="id-label">Nome:</span>
+            <span class="id-value">{{ form.paciente.nome }}</span>
+            <span class="id-label" style="white-space:nowrap; margin-left:18px;">Idade:</span>
+            <span class="id-value" style="max-width:70px;">{{ form.paciente.idade or '' }}</span>
+        </div>
+        <div class="id-line id-row-full">
+            <span class="id-label">Endereço:</span>
+            <span class="id-value">{{ form.paciente.endereco or '' }}</span>
+            {% if form.paciente.cep %}
+            <span class="id-label" style="margin-left:18px; white-space:nowrap;">CEP:</span>
+            <span class="id-value" style="max-width:100px;">{{ form.paciente.cep }}</span>
+            {% endif %}
+        </div>
+        <div class="id-line id-row-full">
+            <span class="id-label">Telefone:</span>
+            <span class="id-value" style="max-width:200px;">{{ form.paciente.telefone or '' }}</span>
+            <span class="id-label" style="margin-left:18px; white-space:nowrap;">Município:</span>
+            <span class="id-value" style="max-width:180px;">{{ form.cidade or 'Guarapuava' }}</span>
+        </div>
+        {% if form.unidade_saude_form %}
+        <div class="id-line id-row-full">
+            <span class="id-label">Unidade de Saúde:</span>
+            <span class="id-value">{{ form.unidade_saude_form }}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- INSTRUÇÃO -->
+    <div class="instrucao">Marque com um <strong>X</strong> se houver presença de alteração abaixo.</div>
+
+    <!-- QUESTÕES -->
+    {% set questoes = [
+        ("dormencia_maos_pes",        "1",  "Sente dormência nas mãos ou nos pés?"),
+        ("formigamentos",              "2",  "Formigamentos?"),
+        ("areas_adormecidas_pele",     "3",  "Áreas adormecidas na pele?"),
+        ("caimbras",                   "4",  "Câimbras?"),
+        ("sensacao_picadas",           "5",  "Sensação de picadas, agulhadas?"),
+        ("manchas_pele",               "6",  "Manchas na pele? (Não considerar as de nascença)"),
+        ("dor_nervos",                 "7",  "Dor nos Nervos?"),
+        ("carocos_corpo",              "8",  "Caroços no corpo?"),
+        ("inchaco_maos_pes",           "9",  "Inchaço nas mãos e nos pés?"),
+        ("inchaco_resto",              "10", "Inchaço no rosto?"),
+        ("fraqueza_maos",              "11", "Fraqueza nas mãos? (Dificuldade de abotoar camisa? Por óculos? De escrever? Segurar panelas?)"),
+        ("fraqueza_pes",               "12", "Fraqueza nos pés? (Dificuldade de calçar e/ou manter chinelos?)"),
+        ("perda_cilios_sobrancelhas",  "13", "Perda dos cílios e/ou das sobrancelhas?"),
+        ("historico_familiar",         "14", "Há história de hanseníase na família?"),
+    ] %}
+
+    <table class="questoes-tabela">
+        {% for campo, num, texto in questoes %}
+        {% set marcado = form[campo] if campo in form.__table__.columns.keys() else false %}
+        <tr>
+            <td class="q-num">{{ num }}</td>
+            <td class="q-texto">{{ texto }}</td>
+            <td class="q-marca">
+                <span class="circulo {% if form|attr(campo) %}marcado{% endif %}"></span>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <!-- RESULTADO -->
+    {% set nivel = form.nivel_suspeicao or 'nenhum' %}
+    {% set labels = {'nenhum': 'Nenhuma Suspeição', 'baixo': 'Suspeição Baixa', 'medio': 'Suspeição Média', 'alto': 'Suspeição Alta'} %}
+    <div class="resultado resultado-{{ nivel }}">
+        <div>
+            <div class="resultado-label">Nível de suspeição:</div>
+            <div class="resultado-nivel">{{ labels.get(nivel, nivel) }}</div>
+        </div>
+        <div class="resultado-count">{{ form.total_positivos }} / 14 itens marcados</div>
+    </div>
+
+    <!-- OBSERVAÇÕES -->
+    {% if form.observacoes %}
+    <div class="obs-box">
+        <div class="obs-titulo">Observações do agente:</div>
+        <div class="obs-texto">{{ form.observacoes }}</div>
+    </div>
+    {% endif %}
+
+    <!-- DATA -->
+    <div class="data-preench">
+        Data de preenchimento:
+        {{ form.data_preenchimento.strftime('%d/%m/%Y às %H:%M') if form.data_preenchimento else '—' }}
+    </div>
+
+    <!-- ASSINATURA -->
+    <div class="assinatura">
+        <div class="assinatura-linha">
+            <hr>
+            <p>Agente de Saúde: {{ form.agente.nome_completo }}</p>
+            {% if form.unidade_saude_form %}
+            <p style="font-size:7.5pt; color:#777;">{{ form.unidade_saude_form }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- RODAPÉ -->
+    <div class="rodape">
+        <img src="{{ url_for('static', filename='icons/icon-192.png') }}"
+             alt="Logo" class="rodape-logo"
+             onerror="this.style.display='none'">
+        <div class="rodape-info">
+            <strong>Secretaria Municipal de Saúde</strong>
+            R. XV de Novembro, 7900 — CEP 85010-000 — Guarapuava — Paraná<br>
+            ☎ (042) 3142-1500 &nbsp;|&nbsp; 🌐 www.guarapuava.pr.gov.br<br>
+            ✉ gabsaude@guarapuava.pr.gov.br
+        </div>
+        <div class="rodape-agente" style="font-size:7.5pt; color:#555;">
+            Formulário nº {{ form.id }}<br>
+            SIVD – Sistema Integrado de Vigilância de Doenças
+        </div>
+    </div>
+
+</div><!-- fim .documento -->
+
+<script>
+function gerarPDF() {
+    // Usa print dialog com destino PDF — funciona em todos os navegadores modernos
+    const titulo = document.title;
+    document.title = 'Hanseniase_{{ form.paciente.nome | replace(" ", "_") }}_{{ form.id }}';
+    window.print();
+    document.title = titulo;
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ paciente.nome }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="{{ url_for('admin.pacientes') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
+    <h2 class="page-title">{{ paciente.nome }}</h2>
+</div>
+
+<div class="grid-2 mb-4">
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Dados do paciente</h3></div>
+        <div class="card-body">
+            <dl class="dl-grid">
+                <dt>Idade</dt><dd>{{ paciente.idade or '—' }}</dd>
+                <dt>Endereço</dt><dd>{{ paciente.endereco or '—' }}</dd>
+                <dt>CEP</dt><dd>{{ paciente.cep or '—' }}</dd>
+                <dt>Telefone</dt><dd>{{ paciente.telefone or '—' }}</dd>
+                <dt>Unidade</dt><dd>{{ paciente.unidade_saude or '—' }}</dd>
+                <dt>Cadastrado em</dt><dd>{{ paciente.criado_em.strftime('%d/%m/%Y') }}</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Resumo</h3></div>
+        <div class="card-body">
+            <p><strong>Total formulários:</strong> {{ formularios | length }}</p>
+            {% if formularios %}
+            {% set ultimo = formularios[0] %}
+            <p><strong>Último preenchimento:</strong> {{ ultimo.data_preenchimento.strftime('%d/%m/%Y') }}</p>
+            <p><strong>Suspeição mais recente:</strong>
+                <span class="badge suspeicao-{{ ultimo.nivel_suspeicao }}">{{ ultimo.nivel_suspeicao | upper }}</span>
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3 class="card-title">Histórico — Hanseníase</h3></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Data</th><th>Agente</th><th>Positivos</th><th>Suspeição</th><th>Status</th><th>Obs</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for f in formularios %}
+                <tr>
+                    <td>{{ f.data_preenchimento.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td>{{ f.agente.nome_completo }}</td>
+                    <td>{{ f.total_positivos }}/14</td>
+                    <td><span class="badge suspeicao-{{ f.nivel_suspeicao }}">{{ f.nivel_suspeicao | upper }}</span></td>
+                    <td>
+                        {% if f.sincronizado %}<span class="badge status-sincronizado">Sincronizado</span>
+                        {% else %}<span class="badge status-pendente">Pendente</span>{% endif %}
+                    </td>
+                    <td>{{ f.observacoes or '—' }}</td>
+                    <td style="white-space:nowrap;">
+                        <a href="{{ url_for('admin.imprimir_formulario', fid=f.id) }}"
+                           target="_blank" class="btn btn-sm btn-secondary"
+                           title="Visualizar, imprimir ou exportar PDF">🖨️</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted">Nenhum formulário.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

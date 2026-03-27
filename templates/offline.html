@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a5276">
+    <title>SIVD — Sem conexão</title>
+    <link rel="icon" href="/static/icons/favicon.ico">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a5276 0%, #2e86c1 100%);
+            min-height: 100%;
+            padding: 1.25rem;
+            color: #333;
+        }
+        .panel {
+            background: #fff;
+            border-radius: 16px;
+            padding: 2rem 1.5rem;
+            max-width: 480px;
+            width: 100%;
+            margin: 1.5rem auto;
+            box-shadow: 0 8px 32px rgba(0,0,0,.3);
+        }
+        .panel.hidden { display: none; }
+        .logo { display: block; width: 72px; margin: 0 auto 1rem; }
+        .big-icon { font-size: 3rem; text-align: center; margin-bottom: .75rem; }
+        h1 { font-size: 1.35rem; color: #1a5276; text-align: center; margin-bottom: .5rem; }
+        h2 { font-size: 1.1rem; color: #1a5276; text-align: center; margin-bottom: 1rem;
+             padding-bottom: .6rem; border-bottom: 2px solid #eaf4fd; }
+        .subtitle { color: #666; font-size: .9rem; line-height: 1.55; text-align: center; margin-bottom: 1.5rem; }
+        .badge-offline {
+            display: table; margin: 0 auto .75rem;
+            background: #fdf2f2; color: #c0392b;
+            border: 1px solid #f5c6cb;
+            border-radius: 99px; padding: .3rem 1rem;
+            font-size: .82rem; font-weight: 700;
+        }
+        .btn {
+            display: block; width: 100%;
+            padding: .75rem 1.25rem;
+            background: #1a5276; color: #fff;
+            border: 2px solid #1a5276; border-radius: 8px;
+            font-size: .95rem; font-weight: 600;
+            cursor: pointer; text-align: center;
+            margin-bottom: .65rem; -webkit-appearance: none;
+        }
+        .btn:last-child { margin-bottom: 0; }
+        .btn:active { opacity: .85; }
+        .btn-outline { background: transparent; color: #1a5276; }
+        .btn-row { display: flex; gap: .5rem; }
+        .btn-row .btn { margin-bottom: 0; }
+        .status-txt { text-align: center; font-size: .78rem; color: #999; margin-top: 1rem; }
+        .field { margin-bottom: .75rem; }
+        .field label { display: block; font-size: .8rem; font-weight: 700; color: #444; margin-bottom: .3rem; }
+        .field input, .field select, .field textarea {
+            width: 100%; padding: .55rem .7rem;
+            border: 1px solid #ccc; border-radius: 6px;
+            font-size: .92rem; font-family: inherit; background: #fff;
+        }
+        .field textarea { resize: vertical; }
+        .field input[readonly] { background: #f5f5f5; color: #666; }
+        .row2 { display: flex; gap: .6rem; }
+        .row2 > .field { flex: 1; }
+        .qs-header { font-weight: 700; color: #1a5276; font-size: .88rem; margin: .75rem 0 .4rem; }
+        .qs-list { border: 1px solid #ddd; border-radius: 8px; overflow: hidden; }
+        .qs-item {
+            display: flex; align-items: center; gap: .6rem;
+            padding: .6rem .8rem; border-bottom: 1px solid #f0f0f0; cursor: pointer;
+        }
+        .qs-item:last-child { border-bottom: none; }
+        .qs-item input[type=checkbox] { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
+        .qs-num { font-weight: 700; color: #1a5276; width: 1.6rem; flex-shrink: 0; font-size: .82rem; }
+        .qs-txt { font-size: .84rem; color: #333; flex: 1; line-height: 1.35; }
+        .suspeicao-bar {
+            background: #f0f7ff; border: 1px solid #cde3f9;
+            border-radius: 8px; padding: .6rem 1rem;
+            text-align: center; font-weight: 700;
+            color: #1a5276; margin: .75rem 0; font-size: .88rem;
+        }
+        .success-icon { font-size: 3.5rem; text-align: center; margin-bottom: .75rem; }
+    </style>
+</head>
+<body>
+
+<div class="panel" id="p-offline">
+    <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="logo">
+    <p class="badge-offline">⚡ Sem conexão</p>
+    <div class="big-icon">📡</div>
+    <h1>Você está offline</h1>
+    <p class="subtitle">Verificando conexão e abrindo o modo offline...</p>
+    <p class="status-txt" id="status-txt">Aguarde...</p>
+</div>
+
+<div class="panel hidden" id="p-form">
+    <div id="toast-reconectado" style="display:none;background:#27ae60;color:#fff;border-radius:8px;padding:.5rem .9rem;text-align:center;margin-bottom:.75rem;font-size:.85rem;font-weight:700;">✅ Conexão restaurada! Sincronizando e redirecionando...</div>
+    <h2>📋 Questionário de Hanseníase</h2>
+    <div class="field">
+        <label>Nome completo *</label>
+        <input type="text" id="f-nome" placeholder="Nome do paciente" autocomplete="off">
+    </div>
+    <div class="row2">
+        <div class="field">
+            <label>Idade</label>
+            <input type="number" id="f-idade" min="0" max="130" placeholder="Anos">
+        </div>
+        <div class="field">
+            <label>Telefone / WhatsApp</label>
+            <input type="tel" id="f-tel" placeholder="(42) 99999-9999" maxlength="15" inputmode="numeric">
+        </div>
+    </div>
+    <div class="field">
+        <label>Endereço</label>
+        <input type="text" id="f-end" placeholder="Rua, número, bairro">
+    </div>
+    <div class="row2">
+        <div class="field">
+            <label>CEP</label>
+            <input type="text" id="f-cep" placeholder="00000-000" maxlength="9" inputmode="numeric">
+        </div>
+        <div class="field">
+            <label>Município</label>
+            <input type="text" id="f-cidade" value="Guarapuava" readonly>
+        </div>
+    </div>
+    <div class="field">
+        <label>Unidade de Saúde</label>
+        <select id="f-unidade">
+            <option value="">-- Selecione a unidade --</option>
+            <option>ESF TANCREDO NEVES</option>
+            <option>ESF JARDIM ARAUCARIA</option>
+            <option>ESF CONCORDIA</option>
+            <option>ESF VILA CARLI</option>
+            <option>ESF VILA COLIBRI</option>
+            <option>ESF RIO DAS PEDRAS</option>
+            <option>ESF ENTRE RIOS II</option>
+            <option>ESF RESIDENCIAL 2000</option>
+            <option>ESF JORDAO</option>
+            <option>ESF SAO CRISTOVAO</option>
+            <option>ESF MORRO ALTO</option>
+            <option>CENTRO DE SAUDE DA MULHER</option>
+            <option>UNIDADE DE PRONTO ATENDIMENTO TRIANON</option>
+            <option>UNIDADE DE PRONTO ATENDIMENTO PRIMAVERA</option>
+            <option>AMBULATORIO MUNICIPAL PNEUMOLOGIA E DERMATOLOGIA SANITARIA</option>
+            <option>ESF GUARA</option>
+            <option>ESF BOQUEIRAO</option>
+            <option>ESF XARQUINHO II</option>
+            <option>ESF PALMEIRINHA VOLANTE</option>
+            <option>ESF SANTANA</option>
+            <option>CAPS II GUARAPUAVA</option>
+            <option>ESF SANTA CRUZ</option>
+            <option>ESF VILA BELA</option>
+            <option>ESF ADAO KAMINSKI</option>
+            <option>ESF GUAIRACA</option>
+            <option>ESF BONSUCESSO</option>
+            <option>ESF ENTRE RIOS</option>
+            <option>ESF PAZ E BEM</option>
+            <option>ESF PALMEIRINHA</option>
+            <option>CAPS AD GUARAPUAVA</option>
+            <option>LABORATORIO MUNICIPAL GUARAPUAVA</option>
+            <option>SECRETARIA MUNICIPAL DE SAUDE VIGILANCIA EM SAUDE</option>
+        </select>
+    </div>
+    <p class="qs-header">Marque se houver presença de alteração:</p>
+    <div class="qs-list">
+        <label class="qs-item"><input type="checkbox" id="q-dormencia_maos_pes"        onchange="contador()"><span class="qs-num">1</span><span class="qs-txt">Sente dormência nas mãos ou nos pés?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-formigamentos"             onchange="contador()"><span class="qs-num">2</span><span class="qs-txt">Formigamentos?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-areas_adormecidas_pele"    onchange="contador()"><span class="qs-num">3</span><span class="qs-txt">Áreas adormecidas na pele?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-caimbras"                  onchange="contador()"><span class="qs-num">4</span><span class="qs-txt">Câimbras?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-sensacao_picadas"          onchange="contador()"><span class="qs-num">5</span><span class="qs-txt">Sensação de picadas, agulhadas?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-manchas_pele"              onchange="contador()"><span class="qs-num">6</span><span class="qs-txt">Manchas na pele? (não de nascença)</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-dor_nervos"                onchange="contador()"><span class="qs-num">7</span><span class="qs-txt">Dor nos nervos?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-carocos_corpo"             onchange="contador()"><span class="qs-num">8</span><span class="qs-txt">Caroços no corpo?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-inchaco_maos_pes"          onchange="contador()"><span class="qs-num">9</span><span class="qs-txt">Inchaço nas mãos e nos pés?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-inchaco_resto"             onchange="contador()"><span class="qs-num">10</span><span class="qs-txt">Inchaço no resto?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-fraqueza_maos"             onchange="contador()"><span class="qs-num">11</span><span class="qs-txt">Fraqueza nas mãos?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-fraqueza_pes"              onchange="contador()"><span class="qs-num">12</span><span class="qs-txt">Fraqueza nos pés?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-perda_cilios_sobrancelhas" onchange="contador()"><span class="qs-num">13</span><span class="qs-txt">Perda dos cílios e/ou sobrancelhas?</span></label>
+        <label class="qs-item"><input type="checkbox" id="q-historico_familiar"        onchange="contador()"><span class="qs-num">14</span><span class="qs-txt">Histórico de hanseníase na família?</span></label>
+    </div>
+    <div class="suspeicao-bar" id="suspeicao-bar">Itens marcados: 0 / 14 — Nenhuma suspeição</div>
+    <div class="field">
+        <label>Observações do agente</label>
+        <textarea id="f-obs" rows="3" placeholder="Informações adicionais..."></textarea>
+    </div>
+    <div class="btn-row" style="margin-top:.5rem;">
+        <button class="btn btn-outline" onclick="mostrar('p-offline')" style="flex:.4">← Voltar</button>
+        <button class="btn" onclick="salvar()" style="flex:.6">💾 Salvar offline</button>
+    </div>
+</div>
+
+<div class="panel hidden" id="p-sucesso">
+    <div class="success-icon">✅</div>
+    <h1 style="color:#27ae60;">Formulário salvo!</h1>
+    <p class="subtitle">Os dados foram guardados localmente e serão enviados automaticamente quando a conexão for restabelecida.</p>
+    <button class="btn" onclick="novoForm()">📋 Preencher outro formulário</button>
+    <button class="btn btn-outline" onclick="tentarReconectar(false)">🔄 Verificar conexão agora</button>
+</div>
+
+<script>
+// ── IndexedDB standalone ──────────────────────────────
+const _DB = 'saude_grp_offline', _STR = 'formularios_pendentes';
+function _abrirDB() {
+    return new Promise((res, rej) => {
+        const r = indexedDB.open(_DB, 1);
+        r.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(_STR))
+                db.createObjectStore(_STR, { keyPath: 'uuid_offline' });
+        };
+        r.onsuccess = e => res(e.target.result);
+        r.onerror   = e => rej(e.target.error);
+    });
+}
+function _salvarDB(dados) {
+    return _abrirDB().then(db => new Promise((res, rej) => {
+        const tx = db.transaction(_STR, 'readwrite');
+        tx.objectStore(_STR).put(dados);
+        tx.oncomplete = res;
+        tx.onerror    = e => rej(e.target.error);
+    }));
+}
+
+// ── Painéis ───────────────────────────────────────────
+function mostrar(id) {
+    ['p-offline','p-form','p-sucesso'].forEach(p =>
+        document.getElementById(p).classList.toggle('hidden', p !== id)
+    );
+    window.scrollTo(0, 0);
+}
+
+// ── Suspeição ─────────────────────────────────────────
+function contador() {
+    const n = document.querySelectorAll('#p-form input[type=checkbox]:checked').length;
+    let txt = 'Nenhuma suspeição';
+    if (n >= 1 && n <= 3) txt = '🟡 Suspeição BAIXA';
+    if (n >= 4 && n <= 7) txt = '🟠 Suspeição MÉDIA';
+    if (n >= 8)           txt = '🔴 Suspeição ALTA';
+    document.getElementById('suspeicao-bar').textContent = 'Itens marcados: ' + n + ' / 14 — ' + txt;
+}
+
+// ── Máscaras ──────────────────────────────────────────
+document.getElementById('f-tel').addEventListener('input', function() {
+    let v = this.value.replace(/\D/g,'').slice(0,11);
+    if      (v.length > 10) v = v.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+    else if (v.length >  6) v = v.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3');
+    else if (v.length >  2) v = v.replace(/(\d{2})(\d+)/, '($1) $2');
+    else if (v.length >  0) v = '(' + v;
+    this.value = v;
+});
+document.getElementById('f-cep').addEventListener('input', function() {
+    let v = this.value.replace(/\D/g,'').slice(0,8);
+    if (v.length > 5) v = v.replace(/(\d{5})(\d+)/, '$1-$2');
+    this.value = v;
+});
+
+// ── Salvar ────────────────────────────────────────────
+function salvar() {
+    const nome = document.getElementById('f-nome').value.trim();
+    if (!nome) { alert('Informe o nome do paciente.'); return; }
+    const ck = id => document.getElementById(id).checked;
+    const dados = {
+        uuid_offline: crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2)),
+        paciente_nome:             nome,
+        paciente_idade:            document.getElementById('f-idade').value || null,
+        paciente_endereco:         document.getElementById('f-end').value.trim(),
+        paciente_cep:              document.getElementById('f-cep').value.trim(),
+        paciente_telefone:         document.getElementById('f-tel').value.trim(),
+        dormencia_maos_pes:        ck('q-dormencia_maos_pes'),
+        formigamentos:             ck('q-formigamentos'),
+        areas_adormecidas_pele:    ck('q-areas_adormecidas_pele'),
+        caimbras:                  ck('q-caimbras'),
+        sensacao_picadas:          ck('q-sensacao_picadas'),
+        manchas_pele:              ck('q-manchas_pele'),
+        dor_nervos:                ck('q-dor_nervos'),
+        carocos_corpo:             ck('q-carocos_corpo'),
+        inchaco_maos_pes:          ck('q-inchaco_maos_pes'),
+        inchaco_resto:             ck('q-inchaco_resto'),
+        fraqueza_maos:             ck('q-fraqueza_maos'),
+        fraqueza_pes:              ck('q-fraqueza_pes'),
+        perda_cilios_sobrancelhas: ck('q-perda_cilios_sobrancelhas'),
+        historico_familiar:        ck('q-historico_familiar'),
+        observacoes:               document.getElementById('f-obs').value.trim(),
+        cidade:                    'Guarapuava',
+        unidade_saude_form:        document.getElementById('f-unidade').value,
+        data_preenchimento:        new Date().toISOString(),
+        doenca:                    'hanseniase',
+    };
+    _salvarDB(dados)
+        .then(() => mostrar('p-sucesso'))
+        .catch(err => alert('Erro ao salvar: ' + err));
+}
+
+// ── Novo formulário ───────────────────────────────────
+function novoForm() {
+    ['f-nome','f-idade','f-end','f-cep','f-tel','f-obs'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+    document.getElementById('f-cidade').value = 'Guarapuava';
+    document.getElementById('f-unidade').value = '';
+    document.querySelectorAll('#p-form input[type=checkbox]').forEach(c => c.checked = false);
+    contador();
+    mostrar('p-form');
+}
+
+// ── Verificar conexão ─────────────────────────────────
+function tentarReconectar(abrirFormSeOffline) {
+    const el = document.getElementById('status-txt');
+    if (el) el.textContent = 'Verificando...';
+    fetch('/api/status', { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'online') {
+                _aoReconectar();
+            } else {
+                if (el) el.textContent = 'Ainda sem conexão.';
+                if (abrirFormSeOffline) mostrar('p-form');
+            }
+        })
+        .catch(() => {
+            if (el) el.textContent = 'Ainda sem conexão.';
+            if (abrirFormSeOffline) mostrar('p-form');
+        });
+}
+
+function _aoReconectar() {
+    const toast = document.getElementById('toast-reconectado');
+    if (toast) toast.style.display = 'block';
+    clearInterval(_checkInterval);
+    setTimeout(() => { window.location.href = '/agente/'; }, 2000);
+}
+
+// Abre o formulário automaticamente ao confirmar offline
+setTimeout(() => tentarReconectar(true), 600);
+
+// Verificação periódica em background (a cada 30s) enquanto o formulário está aberto
+var _checkInterval = setInterval(() => {
+    fetch('/api/status', { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => { if (d.status === 'online') _aoReconectar(); })
+        .catch(() => {});
+}, 30000);
+
+// Evento nativo do navegador ao reconectar
+window.addEventListener('online', () => tentarReconectar(false));
+</script>
+</body>
+</html>

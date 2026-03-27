@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}Questionário de Suspeição de Hanseníase{% endblock %}
+{% block body_class %}form-page{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <!-- Cabeçalho estilo formulário oficial -->
+    <div class="form-header-card">
+        <div class="form-header-logo">
+            <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="form-logo-brand">
+            <div>
+                <h1 class="form-main-title">Questionário de Suspeição de Hanseníase</h1>
+                <p class="form-subtitle">Prefeitura de Guarapuava — Secretaria Municipal de Saúde</p>
+            </div>
+        </div>
+        <div class="form-offline-indicator" id="form-offline-indicator"></div>
+    </div>
+
+    <form id="form-hanseniase" method="POST" action="{{ url_for('agente.novo_hanseniase') }}" novalidate>
+        <!-- UUID offline para controle de duplicidade -->
+        <input type="hidden" name="uuid_offline" id="uuid_offline">
+
+        <!-- ===== DADOS DO PACIENTE ===== -->
+        <div class="card mb-3">
+            <div class="card-header card-header-blue">
+                <h3 class="card-title">&#128100; Identificação do Paciente</h3>
+            </div>
+            <div class="card-body">
+                <div class="form-row">
+                    <div class="form-group col-flex-3">
+                        <label class="form-label" for="nome">Nome completo *</label>
+                        <input type="text" id="nome" name="nome" class="form-control form-control-lg"
+                               required placeholder="Nome do paciente" autocomplete="off">
+                    </div>
+                    <div class="form-group col-flex-1">
+                        <label class="form-label" for="idade">Idade</label>
+                        <input type="number" id="idade" name="idade" class="form-control form-control-lg"
+                               min="0" max="130" placeholder="Anos">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-flex-3">
+                        <label class="form-label" for="endereco">Endereço</label>
+                        <input type="text" id="endereco" name="endereco" class="form-control"
+                               placeholder="Rua, número, bairro">
+                    </div>
+                    <div class="form-group" style="flex:0 0 130px;">
+                        <label class="form-label" for="cep">CEP</label>
+                        <input type="text" id="cep" name="cep" class="form-control"
+                               placeholder="00000-000" maxlength="9"
+                               inputmode="numeric" autocomplete="postal-code">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-flex-1">
+                        <label class="form-label" for="telefone">Telefone / WhatsApp</label>
+                        <input type="tel" id="telefone" name="telefone" class="form-control"
+                               placeholder="(42) 99999-9999" maxlength="15"
+                               inputmode="numeric">
+                    </div>
+                    <div class="form-group col-flex-1">
+                        <label class="form-label" for="cidade">Município</label>
+                        <input type="text" id="cidade" name="cidade" class="form-control"
+                               value="Guarapuava" readonly
+                               style="background:#f5f5f5; color:#555; cursor:default;">
+                    </div>
+                    <div class="form-group col-flex-2">
+                        <label class="form-label" for="unidade_saude_form">Unidade de Saúde</label>
+                        {% if current_user.unidade_saude %}
+                        {# Agente já vinculado — não pode alterar #}
+                        <input type="text" class="form-control" value="{{ current_user.unidade_saude }}"
+                               readonly style="background:#f5f5f5; color:#555; cursor:default;">
+                        <input type="hidden" id="unidade_saude_form" name="unidade_saude_form" value="{{ current_user.unidade_saude }}">
+                        {% else %}
+                        <select id="unidade_saude_form" name="unidade_saude_form" class="form-control">
+                            <option value="">-- Selecione a unidade --</option>
+                            {% for u in unidades %}
+                            <option value="{{ u.nome }}">{{ u.nome }}</option>
+                            {% endfor %}
+                        </select>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== QUESTIONÁRIO ===== -->
+        <div class="card mb-3">
+            <div class="card-header card-header-blue">
+                <h3 class="card-title">&#128203; Marque com X se houver presença de alteração abaixo</h3>
+            </div>
+            <div class="card-body p-0">
+                <div class="questao-list">
+
+                    {% set questoes = [
+                        ("dormencia_maos_pes",        "1",  "Sente dormência nas mãos ou nos pés?"),
+                        ("formigamentos",              "2",  "Formigamentos?"),
+                        ("areas_adormecidas_pele",     "3",  "Áreas adormecidas na pele?"),
+                        ("caimbras",                   "4",  "Câimbras?"),
+                        ("sensacao_picadas",           "5",  "Sensação de picadas, agulhadas?"),
+                        ("manchas_pele",               "6",  "Manchas na pele? (Não considerar as de nascença)"),
+                        ("dor_nervos",                 "7",  "Dor nos Nervos?"),
+                        ("carocos_corpo",              "8",  "Caroços no corpo?"),
+                        ("inchaco_maos_pes",           "9",  "Inchaço nas mãos e nos pés?"),
+                        ("inchaco_resto",              "10", "Inchaço no resto?"),
+                        ("fraqueza_maos",              "11", "Fraqueza nas mãos? (Dificuldade de abotoar camisa? Por óculos? De escrever? Segurar panelas?)"),
+                        ("fraqueza_pes",               "12", "Fraqueza nos pés? (Dificuldade de calçar e/ou manter chinelos?)"),
+                        ("perda_cilios_sobrancelhas",  "13", "Perda dos cílios e/ou das sobrancelhas?"),
+                        ("historico_familiar",         "14", "Há história de hanseníase na família?"),
+                    ] %}
+
+                    {% for campo, num, texto in questoes %}
+                    <label class="questao-item" for="q_{{ campo }}">
+                        <span class="questao-num">{{ num }}</span>
+                        <span class="questao-texto">{{ texto }}</span>
+                        <span class="questao-check">
+                            <input type="checkbox" id="q_{{ campo }}" name="{{ campo }}"
+                                   class="questao-checkbox" onchange="atualizarContador()">
+                            <span class="checkbox-visual">&#10007;</span>
+                        </span>
+                    </label>
+                    {% endfor %}
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Contador ao vivo -->
+        <div class="card suspeicao-live mb-3" id="suspeicao-card">
+            <div class="card-body suspeicao-body">
+                <div class="suspeicao-info">
+                    <span class="suspeicao-label">Itens marcados:</span>
+                    <span class="suspeicao-value" id="contador-valor">0</span>
+                    <span class="suspeicao-label">/ 14</span>
+                </div>
+                <div class="suspeicao-nivel" id="suspeicao-nivel">
+                    <span class="badge badge-lg suspeicao-nenhum">NENHUMA SUSPEIÇÃO</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Observações -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Observações do agente</h3>
+            </div>
+            <div class="card-body">
+                <textarea name="observacoes" class="form-control" rows="3"
+                          placeholder="Informações adicionais, contexto clínico, histórico..."></textarea>
+            </div>
+        </div>
+
+        <!-- Botões de ação -->
+        <div class="form-actions-sticky">
+            <button type="submit" class="btn btn-primary btn-xl" id="btn-salvar">
+                &#128190; Salvar online
+            </button>
+            <button type="button" class="btn btn-secondary btn-xl" onclick="SalvarOffline()">
+                &#128247; Salvar offline
+            </button>
+            <a href="{{ url_for('agente.dashboard') }}" class="btn btn-outline">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+<script>
+// Gera UUID v4 para controle offline
+document.getElementById('uuid_offline').value = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36);
+
+// ── Intercepta submit: se offline, salva localmente em vez de enviar ao servidor
+(function() {
+    let _enviando = false;
+    const formEl = document.getElementById('form-hanseniase');
+    formEl.addEventListener('submit', function(e) {
+        if (_enviando) return; // já confirmado online — deixa passar
+        e.preventDefault();
+
+        if (!navigator.onLine) {
+            SalvarOffline();
+            return;
+        }
+
+        // Ping rápido para confirmar conectividade real (hotspot sem internet, etc.)
+        const btn = document.getElementById('btn-salvar');
+        if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Verificando...'; }
+
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2500);
+        fetch('/api/status', { signal: ctrl.signal, cache: 'no-store' })
+            .then(r => r.json())
+            .then(json => {
+                clearTimeout(timer);
+                if (json.status === 'online') {
+                    _enviando = true;
+                    formEl.submit();
+                } else {
+                    if (btn) { btn.disabled = false; btn.innerHTML = '📴 Sem rede — salvar offline'; }
+                    SalvarOffline();
+                }
+            })
+            .catch(() => {
+                clearTimeout(timer);
+                if (btn) { btn.disabled = false; btn.innerHTML = '📴 Sem rede — salvar offline'; }
+                SalvarOffline();
+            });
+    });
+})();
+
+// ── Máscara de telefone: (42) 99999-9999
+document.getElementById('telefone').addEventListener('input', function() {
+    let v = this.value.replace(/\D/g, '').slice(0, 11);
+    if (v.length > 10) {
+        v = v.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+    } else if (v.length > 6) {
+        v = v.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3');
+    } else if (v.length > 2) {
+        v = v.replace(/(\d{2})(\d+)/, '($1) $2');
+    } else if (v.length > 0) {
+        v = '(' + v;
+    }
+    this.value = v;
+});
+
+// ── Máscara de CEP: 00000-000
+document.getElementById('cep').addEventListener('input', function() {
+    let v = this.value.replace(/\D/g, '').slice(0, 8);
+    if (v.length > 5) v = v.replace(/(\d{5})(\d+)/, '$1-$2');
+    this.value = v;
+});
+
+function atualizarContador() {
+    const checks = document.querySelectorAll('.questao-checkbox:checked');
+    const total = checks.length;
+    document.getElementById('contador-valor').textContent = total;
+
+    let nivel = 'nenhum';
+    let label = 'NENHUMA SUSPEIÇÃO';
+    let cls = 'suspeicao-nenhum';
+
+    if (total >= 1 && total <= 3)  { nivel = 'baixo';  label = 'SUSPEIÇÃO BAIXA';  cls = 'suspeicao-baixo'; }
+    if (total >= 4 && total <= 7)  { nivel = 'medio';  label = 'SUSPEIÇÃO MÉDIA';  cls = 'suspeicao-medio'; }
+    if (total >= 8)                 { nivel = 'alto';   label = 'SUSPEIÇÃO ALTA';   cls = 'suspeicao-alto'; }
+
+    const el = document.getElementById('suspeicao-nivel');
+    el.innerHTML = `<span class="badge badge-lg ${cls}">${label}</span>`;
+
+    const card = document.getElementById('suspeicao-card');
+    card.className = `card suspeicao-live mb-3 suspeicao-card-${nivel}`;
+}
+
+function SalvarOffline() {
+    const form = document.getElementById('form-hanseniase');
+    const dados = {
+        uuid_offline: document.getElementById('uuid_offline').value,
+        paciente_nome: form.nome.value.trim(),
+        paciente_idade: form.idade.value || null,
+        paciente_endereco: form.endereco.value.trim(),
+        paciente_cep: document.getElementById('cep').value.trim(),
+        paciente_telefone: form.telefone.value.trim(),
+        dormencia_maos_pes: form.dormencia_maos_pes.checked,
+        formigamentos: form.formigamentos.checked,
+        areas_adormecidas_pele: form.areas_adormecidas_pele.checked,
+        caimbras: form.caimbras.checked,
+        sensacao_picadas: form.sensacao_picadas.checked,
+        manchas_pele: form.manchas_pele.checked,
+        dor_nervos: form.dor_nervos.checked,
+        carocos_corpo: form.carocos_corpo.checked,
+        inchaco_maos_pes: form.inchaco_maos_pes.checked,
+        inchaco_resto: form.inchaco_resto.checked,
+        fraqueza_maos: form.fraqueza_maos.checked,
+        fraqueza_pes: form.fraqueza_pes.checked,
+        perda_cilios_sobrancelhas: form.perda_cilios_sobrancelhas.checked,
+        historico_familiar: form.historico_familiar.checked,
+        observacoes: form.observacoes.value.trim(),
+        cidade: document.getElementById('cidade').value,
+        unidade_saude_form: document.getElementById('unidade_saude_form').value,
+        data_preenchimento: new Date().toISOString(),
+        doenca: 'hanseniase'
+    };
+
+    if (!dados.paciente_nome) {
+        alert('Informe o nome do paciente antes de salvar.');
+        return;
+    }
+
+    SyncManager.salvarOffline(dados).then(() => {
+        alert('Formulário salvo localmente.\nSerá sincronizado automaticamente quando houver conexão.');
+        window.location.href = '{{ url_for("agente.dashboard") }}';
+    });
+}
+</script>
+{% endblock %}

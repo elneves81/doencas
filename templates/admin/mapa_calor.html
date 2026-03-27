@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}Mapa de Calor — Guarapuava{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/leaflet.css"/>
+{% endblock %}
+
+{% block content %}
+<style>
+/* ── Layout ───────────────────────────────────────── */
+.mapa-page { display: flex; flex-direction: column; height: calc(100vh - var(--navbar-h) - 56px); min-height: 540px; }
+.mapa-toolbar {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    padding: .65rem 1.25rem;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 2px 6px rgba(0,0,0,.06);
+}
+.mapa-title { font-size: 1.05rem; font-weight: 700; color: var(--primary-dk); display: flex; align-items: center; gap: .5rem; }
+.mapa-title svg { width: 22px; height: 22px; }
+.mapa-filters { display: flex; gap: .5rem; margin-left: auto; flex-wrap: wrap; align-items: center; }
+.mapa-btn {
+    padding: .35rem .9rem; border-radius: 6px; font-size: .82rem; font-weight: 600;
+    border: 2px solid transparent; cursor: pointer; transition: all .15s;
+}
+.mapa-btn.active-heat  { background:#e53e3e; color:#fff; border-color:#e53e3e; }
+.mapa-btn.active-pins  { background:#2b6cb0; color:#fff; border-color:#2b6cb0; }
+.mapa-btn.inactive     { background:#f7fafc; color:#4a5568; border-color:#e2e8f0; }
+.mapa-btn:hover        { opacity:.85; }
+
+/* ── Container mapa + sidebar ─────────────────────── */
+.mapa-body { display: flex; flex: 1; overflow: hidden; }
+#map { flex: 1; min-height: 480px; z-index: 1; }
+
+/* ── Sidebar ──────────────────────────────────────── */
+.mapa-sidebar {
+    width: 300px; flex-shrink: 0;
+    background: #fff;
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+}
+.sidebar-header {
+    padding: .75rem 1rem;
+    background: linear-gradient(135deg, var(--primary-dk), var(--primary));
+    color: #fff;
+    font-weight: 700; font-size: .92rem;
+    flex-shrink: 0;
+}
+.sidebar-search {
+    padding: .5rem .75rem;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+.sidebar-search input {
+    width: 100%; padding: .35rem .6rem;
+    border: 1px solid var(--border); border-radius: 6px;
+    font-size: .82rem; outline: none;
+}
+.sidebar-search input:focus { border-color: var(--primary-lt); }
+.sidebar-list { flex: 1; overflow-y: auto; }
+.sidebar-item {
+    padding: .6rem 1rem;
+    border-bottom: 1px solid #f0f2f5;
+    cursor: pointer;
+    transition: background .1s;
+    display: flex; align-items: center; gap: .6rem;
+}
+.sidebar-item:hover { background: #f7fafc; }
+.sidebar-item.selected { background: #ebf8ff; }
+.sidebar-dot {
+    width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+}
+.sidebar-name { font-size: .8rem; font-weight: 600; color: var(--text); flex: 1; line-height: 1.3; }
+.sidebar-count {
+    font-size: .78rem; font-weight: 700; min-width: 28px;
+    text-align: right;
+}
+
+/* ── Popup customizado ────────────────────────────── */
+.mapa-popup h4 { font-size: .9rem; color: var(--primary-dk); margin: 0 0 .5rem; font-weight: 700; }
+.mapa-popup .pop-row { display: flex; justify-content: space-between; font-size: .8rem; margin: .2rem 0; }
+.mapa-popup .pop-label { color: #666; }
+.mapa-popup .pop-val { font-weight: 700; }
+.pop-alto  { color: #e53e3e; }
+.pop-medio { color: #dd6b20; }
+.pop-baixo { color: #38a169; }
+.pop-total { color: #2b6cb0; }
+.pop-bar { height: 6px; border-radius: 3px; margin-top: .6rem; background: #eee; overflow: hidden; }
+.pop-bar-fill { height: 100%; border-radius: 3px; }
+
+/* ── Legenda ──────────────────────────────────────── */
+.mapa-legenda {
+    position: absolute; bottom: 32px; left: 16px; z-index: 1000;
+    background: rgba(255,255,255,.95); border-radius: 10px;
+    padding: .75rem 1rem; box-shadow: 0 4px 16px rgba(0,0,0,.18);
+    backdrop-filter: blur(4px);
+    font-size: .78rem;
+}
+.legenda-title { font-weight: 700; color: var(--primary-dk); margin-bottom: .45rem; font-size: .82rem; }
+.legenda-row { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; }
+.legenda-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; border: 2px solid rgba(0,0,0,.15); }
+
+/* ── Stats bottom bar ─────────────────────────────── */
+.mapa-stats {
+    padding: .5rem 1.25rem;
+    background: var(--primary-dk);
+    color: rgba(255,255,255,.85);
+    font-size: .78rem;
+    display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center;
+    flex-shrink: 0;
+}
+.mapa-stats strong { color: #fff; }
+
+/* ── Responsive ───────────────────────────────────── */
+@media (max-width: 768px) {
+    .mapa-sidebar { display: none; }
+    .mapa-page { height: calc(100vh - var(--navbar-h) - 100px); }
+}
+</style>
+
+<div class="mapa-page">
+    <!-- Toolbar -->
+    <div class="mapa-toolbar">
+        <div class="mapa-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+            </svg>
+            Mapa de Calor — Guarapuava, PR
+        </div>
+        <div class="mapa-filters">
+            <span style="font-size:.8rem; color:#666;">Camadas:</span>
+            <button id="btn-heat" class="mapa-btn active-heat" onclick="toggleCamada('heat')">🔥 Calor</button>
+            <button id="btn-pins" class="mapa-btn active-pins" onclick="toggleCamada('pins')">📍 Postos</button>
+            <button class="mapa-btn inactive" onclick="resetMapa()">⟳ Centralizar</button>
+            <a href="{{ url_for('admin.relatorios') }}" class="mapa-btn inactive">📊 Relatórios</a>
+        </div>
+    </div>
+
+    <!-- Corpo: mapa + sidebar -->
+    <div class="mapa-body">
+        <div id="map"></div>
+
+        <div class="mapa-sidebar">
+            <div class="sidebar-header">📍 Unidades de Saúde <span id="sidebar-count" style="font-size:.8rem; font-weight:400; opacity:.8;"></span></div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-busca" placeholder="Buscar unidade..." oninput="filtrarSidebar(this.value)">
+            </div>
+            <div class="sidebar-list" id="sidebar-list"></div>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="mapa-stats" id="mapa-stats">
+        <span>Carregando dados...</span>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/vendor/leaflet.js"></script>
+<script src="/static/js/vendor/leaflet-heat.js"></script>
+<script>
+L.Icon.Default.imagePath = '/static/icons/leaflet/';
+// ── MAPA BASE ──────────────────────────────────────────────
+const GUARAPUAVA = [-25.3934, -51.4575];
+const map = L.map('map', { zoomControl: true }).setView(GUARAPUAVA, 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 18,
+}).addTo(map);
+
+// ── LEGENDA ────────────────────────────────────────────────
+const legendaEl = L.control({ position: 'bottomleft' });
+legendaEl.onAdd = () => {
+    const d = L.DomUtil.create('div', 'mapa-legenda');
+    d.innerHTML = `
+        <div class="legenda-title">Nível de suspeição</div>
+        <div class="legenda-row"><div class="legenda-dot" style="background:#e53e3e"></div> Alto</div>
+        <div class="legenda-row"><div class="legenda-dot" style="background:#dd6b20"></div> Médio</div>
+        <div class="legenda-row"><div class="legenda-dot" style="background:#d69e2e"></div> Baixo</div>
+        <div class="legenda-row"><div class="legenda-dot" style="background:#38a169"></div> Sem casos</div>
+        <div style="margin-top:.5rem; border-top:1px solid #eee; padding-top:.5rem;">
+        <div class="legenda-row"><div class="legenda-dot" style="background:#e53e3e; opacity:.4; border-radius:2px; height:8px; width:20px;"></div> Calor alto</div></div>`;
+    return d;
+};
+legendaEl.addTo(map);
+
+// ── ESTADO ─────────────────────────────────────────────────
+let heatLayer = null, pinsLayer = null;
+let showHeat = true, showPins = true;
+let todosMarkers = [];
+let dadosUnidades = [];
+
+function corPorNivel(item) {
+    if (!item.total)      return '#38a169';
+    const pctAlto = item.total ? item.alto / item.total : 0;
+    const pctMedio = item.total ? item.medio / item.total : 0;
+    if (pctAlto > 0.4)                      return '#e53e3e';
+    if (pctAlto > 0.15 || pctMedio > 0.5)  return '#dd6b20';
+    if (item.total > 0)                     return '#d69e2e';
+    return '#38a169';
+}
+
+function criarIconePin(cor) {
+    return L.divIcon({
+        className: '',
+        html: `<svg width="30" height="42" viewBox="0 0 30 42" xmlns="http://www.w3.org/2000/svg">
+            <filter id="sombra"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/></filter>
+            <path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 15 27 15 27s15-16.5 15-27C30 6.7 23.3 0 15 0z"
+                  fill="${cor}" filter="url(#sombra)"/>
+            <circle cx="15" cy="15" r="7" fill="white" opacity="0.92"/>
+            <circle cx="15" cy="15" r="4" fill="${cor}"/>
+        </svg>`,
+        iconSize: [30, 42],
+        iconAnchor: [15, 42],
+        popupAnchor: [0, -44],
+    });
+}
+
+function popupHTML(item) {
+    const cor = corPorNivel(item);
+    const pctAlto  = item.total ? Math.round(item.alto  / item.total * 100) : 0;
+    const pctMedio = item.total ? Math.round(item.medio / item.total * 100) : 0;
+    const pctBaixo = item.total ? Math.round(item.baixo / item.total * 100) : 0;
+    return `<div class="mapa-popup" style="min-width:210px;">
+        <h4>${item.nome}</h4>
+        <div class="pop-row"><span class="pop-label">Total de formulários</span><span class="pop-val pop-total">${item.total}</span></div>
+        <div class="pop-row"><span class="pop-label">Suspeição Alta</span><span class="pop-val pop-alto">${item.alto} <small>(${pctAlto}%)</small></span></div>
+        <div class="pop-row"><span class="pop-label">Suspeição Média</span><span class="pop-val pop-medio">${item.medio} <small>(${pctMedio}%)</small></span></div>
+        <div class="pop-row"><span class="pop-label">Suspeição Baixa</span><span class="pop-val pop-baixo">${item.baixo} <small>(${pctBaixo}%)</small></span></div>
+        <div class="pop-bar" title="Distribuição">
+            <div style="display:flex; height:100%;">
+                <div class="pop-bar-fill" style="width:${pctAlto}%; background:#e53e3e;"></div>
+                <div class="pop-bar-fill" style="width:${pctMedio}%; background:#dd6b20;"></div>
+                <div class="pop-bar-fill" style="width:${pctBaixo}%; background:#d69e2e;"></div>
+            </div>
+        </div>
+    </div>`;
+}
+
+// ── CARREGAR DADOS ─────────────────────────────────────────
+fetch("{{ url_for('admin.mapa_calor_dados') }}")
+    .then(r => r.json())
+    .then(data => {
+        dadosUnidades = data.unidades;
+
+        // --- Camada de calor ---
+        heatLayer = L.heatLayer(data.heat, {
+            radius: 45, blur: 25, maxZoom: 17, max: 1.0, minOpacity: 0.55,
+            gradient: { 0.0: '#38a169', 0.35: '#d69e2e', 0.6: '#dd6b20', 0.8: '#e53e3e', 1.0: '#9b2335' }
+        }).addTo(map);
+
+        // --- Marcadores ---
+        pinsLayer = L.layerGroup().addTo(map);
+        todosMarkers = [];
+
+        data.unidades.forEach((item, idx) => {
+            const cor = corPorNivel(item);
+            const marker = L.marker([item.lat, item.lng], { icon: criarIconePin(cor) })
+                .bindPopup(popupHTML(item), { maxWidth: 260 });
+            marker._sivdNome = item.nome;
+            marker._sivdIdx = idx;
+            pinsLayer.addLayer(marker);
+            todosMarkers.push(marker);
+        });
+
+        renderizarSidebar(data.unidades);
+        atualizarStats(data.unidades);
+    })
+    .catch(() => {
+        document.getElementById('mapa-stats').innerHTML =
+            '<span style="color:#fc8181;">Erro ao carregar dados. Verifique a conexão.</span>';
+    });
+
+// ── SIDEBAR ────────────────────────────────────────────────
+function renderizarSidebar(lista) {
+    const el = document.getElementById('sidebar-list');
+    el.innerHTML = '';
+    document.getElementById('sidebar-count').textContent = `(${lista.length})`;
+
+    lista.forEach(item => {
+        const cor = corPorNivel(item);
+        const div = document.createElement('div');
+        div.className = 'sidebar-item';
+        div.dataset.nome = item.nome;
+        div.innerHTML = `
+            <div class="sidebar-dot" style="background:${cor}; border:2px solid rgba(0,0,0,.1);"></div>
+            <span class="sidebar-name">${item.nome.replace('ESF ', '')}</span>
+            <span class="sidebar-count" style="color:${cor};">${item.total || '—'}</span>`;
+        div.addEventListener('click', () => focarUnidade(item));
+        el.appendChild(div);
+    });
+}
+
+function filtrarSidebar(q) {
+    const norm = q.toLowerCase();
+    const filtrados = dadosUnidades.filter(u => u.nome.toLowerCase().includes(norm));
+    renderizarSidebar(filtrados);
+}
+
+function focarUnidade(item) {
+    // Destacar na sidebar
+    document.querySelectorAll('.sidebar-item').forEach(el => {
+        el.classList.toggle('selected', el.dataset.nome === item.nome);
+    });
+    // Ir para marcador
+    const m = todosMarkers.find(mk => mk._sivdNome === item.nome);
+    if (m) {
+        map.setView([item.lat, item.lng], 16, { animate: true });
+        m.openPopup();
+    }
+}
+
+// ── STATS BAR ──────────────────────────────────────────────
+function atualizarStats(lista) {
+    const total = lista.reduce((s, u) => s + u.total, 0);
+    const alto  = lista.reduce((s, u) => s + u.alto,  0);
+    const medio = lista.reduce((s, u) => s + u.medio, 0);
+    const comCasos = lista.filter(u => u.total > 0).length;
+    document.getElementById('mapa-stats').innerHTML = `
+        <span>🏥 <strong>${lista.length}</strong> unidades mapeadas</span>
+        <span>📋 <strong>${total}</strong> formulários totais</span>
+        <span style="color:#fc8181;">⚠ <strong>${alto}</strong> suspeição alta</span>
+        <span style="color:#fbb040;">◉ <strong>${medio}</strong> suspeição média</span>
+        <span>📍 <strong>${comCasos}</strong> unidades com registros</span>
+        <span style="margin-left:auto; font-size:.72rem; opacity:.6;">SIVD © Guarapuava 2026</span>`;
+}
+
+// ── CONTROLES ──────────────────────────────────────────────
+function toggleCamada(tipo) {
+    if (tipo === 'heat') {
+        showHeat = !showHeat;
+        const btn = document.getElementById('btn-heat');
+        if (showHeat) { heatLayer && map.addLayer(heatLayer);  btn.className = 'mapa-btn active-heat'; }
+        else          { heatLayer && map.removeLayer(heatLayer); btn.className = 'mapa-btn inactive'; }
+    } else {
+        showPins = !showPins;
+        const btn = document.getElementById('btn-pins');
+        if (showPins) { pinsLayer && map.addLayer(pinsLayer);  btn.className = 'mapa-btn active-pins'; }
+        else          { pinsLayer && map.removeLayer(pinsLayer); btn.className = 'mapa-btn inactive'; }
+    }
+}
+
+function resetMapa() {
+    map.setView(GUARAPUAVA, 13, { animate: true });
+}
+</script>
+{% endblock %}

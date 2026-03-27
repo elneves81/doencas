@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Formulários Hanseníase{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Formulários — Hanseníase</h2>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="GET" class="filter-form">
+            <div class="filter-group">
+                <label class="form-label">Suspeição</label>
+                <select name="suspeicao" class="form-control form-control-sm">
+                    <option value="">Todas</option>
+                    <option value="alto" {% if suspeicao=='alto' %}selected{% endif %}>Alta</option>
+                    <option value="medio" {% if suspeicao=='medio' %}selected{% endif %}>Média</option>
+                    <option value="baixo" {% if suspeicao=='baixo' %}selected{% endif %}>Baixa</option>
+                    <option value="nenhum" {% if suspeicao=='nenhum' %}selected{% endif %}>Nenhuma</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-control form-control-sm">
+                    <option value="">Todos</option>
+                    <option value="pendente" {% if status_f=='pendente' %}selected{% endif %}>Pendente revisão</option>
+                    <option value="revisado" {% if status_f=='revisado' %}selected{% endif %}>Revisado</option>
+                    <option value="descartado" {% if status_f=='descartado' %}selected{% endif %}>Descartado</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Filtrar</button>
+            <a href="{{ url_for('admin.formularios') }}" class="btn btn-sm btn-outline">Limpar</a>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Paciente</th>
+                        <th>Agente</th>
+                        <th>Positivos</th>
+                        <th>Suspeição</th>
+                        <th>Status</th>
+                        <th>Data</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for f in paginacao.items %}
+                <tr class="{% if f.nivel_suspeicao == 'alto' %}row-danger{% elif f.nivel_suspeicao == 'medio' %}row-warning{% endif %}">
+                    <td>{{ f.id }}</td>
+                    <td><a href="{{ url_for('admin.detalhe_paciente', pid=f.paciente_id) }}">{{ f.paciente.nome }}</a></td>
+                    <td>{{ f.agente.nome_completo }}</td>
+                    <td><strong>{{ f.total_positivos }}/14</strong></td>
+                    <td><span class="badge suspeicao-{{ f.nivel_suspeicao }}">{{ f.nivel_suspeicao | upper }}</span></td>
+                    <td>
+                        {% if f.status == 'revisado' %}
+                        <span class="badge status-sincronizado">✔ Revisado</span>
+                        {% elif f.status == 'descartado' %}
+                        <span class="badge" style="background:#888;color:#fff">Descartado</span>
+                        {% else %}
+                        <span class="badge status-pendente">⏳ Pendente revisão</span>
+                        {% endif %}
+                        {% if f.sincronizado %}<br><small style="color:#888;font-size:.7rem" title="{{ f.data_sincronizacao }}">📡 Sincronizado</small>{% endif %}
+                    </td>
+                    <td>{{ f.data_preenchimento.strftime('%d/%m/%Y') }}</td>
+                    <td>
+                        <a href="{{ url_for('admin.detalhe_paciente', pid=f.paciente_id) }}" class="btn btn-xs btn-info" title="Ver paciente">&#128065;</a>
+                        <a href="{{ url_for('admin.imprimir_formulario', fid=f.id) }}" class="btn btn-xs btn-secondary" title="Imprimir / PDF" target="_blank">🖨️</a>
+                        {% if f.status != 'revisado' %}
+                        <form method="POST" action="{{ url_for('admin.revisar_formulario', fid=f.id) }}" style="display:inline">
+                            <button type="submit" class="btn btn-xs btn-success" title="Marcar como revisado">✔</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted">Nenhum formulário encontrado.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if paginacao.pages > 1 %}
+<div class="pagination">
+    {% if paginacao.has_prev %}
+    <a href="{{ url_for('admin.formularios', page=paginacao.prev_num, suspeicao=suspeicao) }}" class="btn btn-sm btn-outline">&laquo; Anterior</a>
+    {% endif %}
+    <span class="pag-info">Página {{ paginacao.page }} de {{ paginacao.pages }}</span>
+    {% if paginacao.has_next %}
+    <a href="{{ url_for('admin.formularios', page=paginacao.next_num, suspeicao=suspeicao) }}" class="btn btn-sm btn-outline">Próxima &raquo;</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

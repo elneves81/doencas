@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+{% block title %}Relatórios — Guarapuava{% endblock %}
+
+{% block head %}
+<style>
+/* ── Layout geral ─────────────────────────────────────── */
+.rel-header {
+    display:flex; align-items:flex-start; justify-content:space-between;
+    flex-wrap:wrap; gap:1rem; margin-bottom:1.75rem;
+}
+.rel-header-info h2 { font-size:1.5rem; color:#1a3a5c; margin:0 0 .2rem; }
+.rel-header-info p  { color:#888; font-size:.85rem; margin:0; }
+.rel-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+
+/* ── KPI cards ────────────────────────────────────────── */
+.kpi-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:1rem; margin-bottom:1.75rem;
+}
+.kpi-card {
+    background:#fff; border-radius:12px;
+    box-shadow:0 1px 6px rgba(0,0,0,.08);
+    padding:1.25rem 1rem 1rem;
+    border-top:4px solid transparent;
+    display:flex; flex-direction:column; gap:.25rem;
+}
+.kpi-card.kpi-blue   { border-color:#2b6cb0; }
+.kpi-card.kpi-red    { border-color:#e53e3e; }
+.kpi-card.kpi-orange { border-color:#dd6b20; }
+.kpi-card.kpi-green  { border-color:#38a169; }
+.kpi-card.kpi-purple { border-color:#805ad5; }
+.kpi-icon  { font-size:1.4rem; line-height:1; }
+.kpi-value { font-size:2.2rem; font-weight:800; line-height:1; color:#1a3a5c; }
+.kpi-label { font-size:.78rem; color:#718096; font-weight:500; margin-top:.1rem; }
+
+/* ── Seções ───────────────────────────────────────────── */
+.rel-section { margin-bottom:1.75rem; }
+.rel-section-title {
+    font-size:.7rem; font-weight:700; letter-spacing:.1em;
+    text-transform:uppercase; color:#a0aec0;
+    margin-bottom:.9rem; padding-bottom:.4rem;
+    border-bottom:1px solid #edf2f7;
+}
+
+/* ── Gráfico de barras ────────────────────────────────── */
+.chart-bars { display:flex; flex-direction:column; gap:.6rem; }
+.chart-row  { display:flex; align-items:center; gap:.75rem; }
+.chart-row-label {
+    width:90px; flex-shrink:0;
+    font-size:.8rem; font-weight:600; color:#4a5568;
+    text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.chart-row-track {
+    flex:1; background:#edf2f7; border-radius:6px;
+    height:20px; overflow:hidden; position:relative;
+}
+.chart-row-fill {
+    height:100%; border-radius:6px;
+    transition:width .4s ease;
+    display:flex; align-items:center; justify-content:flex-end;
+    padding-right:6px;
+}
+.chart-row-fill span { font-size:.7rem; font-weight:700; color:rgba(255,255,255,.9); }
+.chart-row-val { width:28px; flex-shrink:0; font-size:.85rem; font-weight:700; color:#2d3748; text-align:right; }
+
+.fill-alto   { background:linear-gradient(90deg,#fc8181,#e53e3e); }
+.fill-medio  { background:linear-gradient(90deg,#f6ad55,#dd6b20); }
+.fill-baixo  { background:linear-gradient(90deg,#68d391,#38a169); }
+.fill-nenhum { background:linear-gradient(90deg,#a0aec0,#718096); }
+.fill-primary{ background:linear-gradient(90deg,#63b3ed,#2b6cb0); }
+
+/* ── Tabela de mapa de calor ──────────────────────────── */
+.heat-table { width:100%; border-collapse:collapse; font-size:.85rem; }
+.heat-table th {
+    background:#f7fafc; color:#718096; font-size:.7rem; font-weight:700;
+    letter-spacing:.06em; text-transform:uppercase;
+    padding:.6rem .9rem; border-bottom:2px solid #e2e8f0; text-align:left;
+}
+.heat-table td { padding:.65rem .9rem; border-bottom:1px solid #f0f4f8; vertical-align:middle; }
+.heat-table tbody tr:last-child td { border-bottom:none; }
+.heat-table tbody tr:hover { background:#fafcff; }
+.heat-badge {
+    display:inline-block; font-size:.68rem; font-weight:700;
+    padding:2px 8px; border-radius:4px; margin-left:6px; vertical-align:middle;
+}
+.heat-bar-wrap { display:flex; align-items:center; gap:8px; }
+.heat-bar-track { flex:1; background:#e2e8f0; border-radius:4px; height:10px; overflow:hidden; min-width:60px; }
+.heat-bar-fill  { height:100%; border-radius:4px; }
+.pct-cell { font-weight:700; }
+
+/* ── Legenda ──────────────────────────────────────────── */
+.heat-legend {
+    display:flex; gap:14px; flex-wrap:wrap;
+    font-size:.75rem; color:#718096;
+    padding:.75rem 1rem; border-top:1px solid #f0f4f8; background:#fafafa;
+    border-radius:0 0 10px 10px;
+}
+.heat-legend-dot {
+    display:inline-block; width:10px; height:10px;
+    border-radius:2px; margin-right:4px; vertical-align:middle;
+}
+
+/* ── Seção de ações ───────────────────────────────────── */
+.rel-actions-bottom {
+    display:flex; gap:.75rem; flex-wrap:wrap;
+    padding:1rem 0 .5rem;
+}
+
+/* ── Print ────────────────────────────────────────────── */
+@media print {
+    .navbar, .footer, .rel-actions, .no-print { display:none !important; }
+    .kpi-grid { grid-template-columns: repeat(4,1fr) !important; }
+    .grid-2 { grid-template-columns: repeat(2,1fr) !important; }
+    body { background:#fff !important; font-size:10pt; }
+    .kpi-card, .rel-section { box-shadow:none !important; break-inside:avoid; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ══ CABEÇALHO ══════════════════════════════════════════════ -->
+<div class="rel-header">
+    <div class="rel-header-info">
+        <h2>📊 Relatório — Hanseníase</h2>
+        <p>Secretaria Municipal de Saúde — Guarapuava/PR &nbsp;·&nbsp;
+           Gerado em {{ now.strftime('%d/%m/%Y às %H:%M') if now else '' }}</p>
+    </div>
+    <div class="rel-actions no-print">
+        <a href="{{ url_for('admin.mapa_calor') }}" class="btn btn-info btn-sm">🗺️ Mapa de Calor</a>
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨️ Imprimir / PDF</button>
+    </div>
+</div>
+
+<!-- ══ KPIs ═══════════════════════════════════════════════════ -->
+<div class="kpi-grid">
+    <div class="kpi-card kpi-blue">
+        <span class="kpi-icon">📋</span>
+        <span class="kpi-value">{{ total_forms }}</span>
+        <span class="kpi-label">Total de Formulários</span>
+    </div>
+    <div class="kpi-card kpi-red">
+        <span class="kpi-icon">⚠️</span>
+        <span class="kpi-value">{{ total_alto }}</span>
+        <span class="kpi-label">Suspeição Alta</span>
+    </div>
+    <div class="kpi-card kpi-orange">
+        <span class="kpi-icon">🟠</span>
+        <span class="kpi-value">{{ total_medio }}</span>
+        <span class="kpi-label">Suspeição Média</span>
+    </div>
+    <div class="kpi-card kpi-green">
+        <span class="kpi-icon">👥</span>
+        <span class="kpi-value">{{ total_pacientes }}</span>
+        <span class="kpi-label">Pacientes Cadastrados</span>
+    </div>
+    <div class="kpi-card kpi-purple">
+        <span class="kpi-icon">✅</span>
+        <span class="kpi-value">{{ total_forms - pendentes if pendentes is defined else '—' }}</span>
+        <span class="kpi-label">Formulários Revisados</span>
+    </div>
+</div>
+
+<!-- ══ GRÁFICOS ════════════════════════════════════════════════ -->
+<div class="grid-2 mb-4">
+
+    <div style="background:#fff;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:1.25rem;">
+        <div class="rel-section-title">Distribuição por nível de suspeição</div>
+        {% set totals = por_nivel | map(attribute=1) | list %}
+        {% set max_n = (totals | max) if totals else 1 %}
+        <div class="chart-bars">
+        {% for nivel, qtd in por_nivel %}
+        <div class="chart-row">
+            <span class="chart-row-label">{{ nivel | upper }}</span>
+            <div class="chart-row-track">
+                <div class="chart-row-fill fill-{{ nivel }}" style="width:{{ [((qtd / max_n * 100) | int), 4] | max }}%">
+                    <span>{{ (qtd / total_forms * 100) | round | int }}%</span>
+                </div>
+            </div>
+            <span class="chart-row-val">{{ qtd }}</span>
+        </div>
+        {% else %}
+        <p class="text-muted" style="font-size:.85rem;">Sem dados.</p>
+        {% endfor %}
+        </div>
+    </div>
+
+    <div style="background:#fff;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:1.25rem;">
+        <div class="rel-section-title">Formulários recebidos — últimos 6 meses</div>
+        {% if por_mes %}
+        {% set max_val = por_mes | map(attribute=1) | max %}
+        <div class="chart-bars">
+        {% for mes, qtd in por_mes %}
+        <div class="chart-row">
+            <span class="chart-row-label">{{ mes }}</span>
+            <div class="chart-row-track">
+                <div class="chart-row-fill fill-primary" style="width:{{ [((qtd / max_val * 100) | int), 4] | max }}%">
+                    <span>{{ qtd }}</span>
+                </div>
+            </div>
+            <span class="chart-row-val">{{ qtd }}</span>
+        </div>
+        {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted" style="font-size:.85rem;">Sem dados suficientes.</p>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- ══ MAPA DE CALOR ═══════════════════════════════════════════ -->
+{% if mapa_calor %}
+<div style="background:#fff;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.08);margin-bottom:1.75rem;">
+    <div style="display:flex;align-items:center;padding:1rem 1.25rem .75rem;border-bottom:1px solid #f0f4f8;gap:.75rem;">
+        <span style="font-size:1rem;font-weight:700;color:#1a3a5c;">🔥 Mapa de Calor — Unidades de Saúde</span>
+        <span style="margin-left:auto;font-size:.75rem;color:#a0aec0;">Ordenado pelo volume total de formulários</span>
+    </div>
+    <div class="table-responsive">
+    <table class="heat-table">
+        <thead>
+            <tr>
+                <th style="width:36px;">#</th>
+                <th>Unidade de Saúde</th>
+                <th style="min-width:180px;">Volume relativo</th>
+                <th style="text-align:center;width:70px;">Total</th>
+                <th style="text-align:center;width:100px;">Média / Alta</th>
+                <th style="text-align:center;width:85px;">% Crítico</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for item in mapa_calor %}
+        {% set pct_critico = ((item.alto_medio / item.total * 100) | round | int) if item.total > 0 else 0 %}
+        {% if item.pct >= 75 %}
+            {% set hc = '#e53e3e' %}{% set hbg = '#fff5f5' %}{% set hlabel = 'CRÍTICO' %}
+        {% elif item.pct >= 40 %}
+            {% set hc = '#dd6b20' %}{% set hbg = '#fffaf0' %}{% set hlabel = 'ATENÇÃO' %}
+        {% elif item.pct >= 15 %}
+            {% set hc = '#d69e2e' %}{% set hbg = '#fffff0' %}{% set hlabel = '' %}
+        {% else %}
+            {% set hc = '#38a169' %}{% set hbg = '#fff' %}{% set hlabel = '' %}
+        {% endif %}
+        <tr style="background:{{ hbg }};">
+            <td style="color:#a0aec0;font-size:.8rem;font-weight:700;">{{ loop.index }}</td>
+            <td>
+                <span style="font-weight:600;color:#2d3748;">{{ item.unidade }}</span>
+                {% if hlabel %}
+                <span class="heat-badge" style="background:{{ hc }};color:#fff;">{{ hlabel }}</span>
+                {% endif %}
+            </td>
+            <td>
+                <div class="heat-bar-wrap">
+                    <div class="heat-bar-track">
+                        <div class="heat-bar-fill" style="width:{{ item.pct }}%;background:{{ hc }};"></div>
+                    </div>
+                    <span style="font-size:.72rem;color:#a0aec0;width:32px;text-align:right;">{{ item.pct }}%</span>
+                </div>
+            </td>
+            <td style="text-align:center;font-weight:800;color:{{ hc }};font-size:1rem;">{{ item.total }}</td>
+            <td style="text-align:center;color:#4a5568;">{{ item.alto_medio }}</td>
+            <td class="pct-cell" style="text-align:center;color:{{ '#e53e3e' if pct_critico >= 60 else ('#dd6b20' if pct_critico >= 30 else '#718096') }};">
+                {{ pct_critico }}%
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <div class="heat-legend">
+        <span><span class="heat-legend-dot" style="background:#e53e3e;"></span>Crítico (≥75% do volume máximo)</span>
+        <span><span class="heat-legend-dot" style="background:#dd6b20;"></span>Atenção (≥40%)</span>
+        <span><span class="heat-legend-dot" style="background:#d69e2e;"></span>Moderado (≥15%)</span>
+        <span><span class="heat-legend-dot" style="background:#38a169;"></span>Baixo (&lt;15%)</span>
+        <span style="margin-left:auto;">% Crítico = casos médio/alto ÷ total da unidade</span>
+    </div>
+</div>
+{% else %}
+<div style="background:#fff;border-radius:12px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:2rem;text-align:center;color:#a0aec0;margin-bottom:1.75rem;">
+    Nenhum formulário com unidade de saúde preenchida ainda.<br>
+    <small>O mapa de calor aparecerá quando os agentes preencherem formulários com unidade selecionada.</small>
+</div>
+{% endif %}
+
+<!-- ══ AÇÕES ═══════════════════════════════════════════════════ -->
+<div class="rel-actions-bottom no-print">
+    <a href="{{ url_for('admin.sincronizacoes') }}" class="btn btn-info btn-sm">📡 Log de sincronizações</a>
+    <a href="{{ url_for('admin.formularios') }}" class="btn btn-outline btn-sm">📋 Ver todos os formulários</a>
+    <a href="{{ url_for('admin.pacientes') }}" class="btn btn-outline btn-sm">👥 Ver todos os pacientes</a>
+</div>
+
+<script>
+// Exportar PDF via impressão
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[onclick="exportarPDF()"]').forEach(btn => {
+        btn.onclick = () => {
+            const t = document.title;
+            document.title = 'Relatorio_Hanseniase_{{ now.strftime("%Y%m%d") if now else "" }}';
+            window.print();
+            document.title = t;
+        };
+    });
+});
+</script>
+{% endblock %}

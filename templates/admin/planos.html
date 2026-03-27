@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Planos de Formulário{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">📋 Planos de Formulário</h2>
+    <a href="{{ url_for('admin.novo_plano') }}" class="btn btn-success">+ Novo Plano</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="GET" class="filter-form" style="flex-wrap:wrap; gap:.75rem;">
+            <input type="text" name="q" value="{{ q }}"
+                   placeholder="🔍 Buscar por título…"
+                   class="form-control" style="flex:3; min-width:200px;">
+            <select name="doenca_id" class="form-control" style="flex:2; min-width:160px;">
+                <option value="">Todas as doenças</option>
+                {% for d in lista_doencas %}
+                <option value="{{ d.id }}" {% if doenca_f == d.id|string %}selected{% endif %}>{{ d.nome }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="form-control" style="flex:1; min-width:130px;">
+                <option value="">Todos os status</option>
+                <option value="ativo"   {% if status_f == 'ativo'   %}selected{% endif %}>Ativo</option>
+                <option value="inativo" {% if status_f == 'inativo' %}selected{% endif %}>Inativo</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            {% if q or doenca_f or status_f %}
+            <a href="{{ url_for('admin.planos') }}" class="btn btn-outline">Limpar</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<p class="text-muted mb-2" style="font-size:.9rem;">{{ total }} plano{{ 's' if total != 1 }} encontrado{{ 's' if total != 1 }}.</p>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Doença</th>
+                    <th>Título</th>
+                    <th>Descrição</th>
+                    <th style="text-align:center;">Perguntas</th>
+                    <th style="text-align:center;">Status</th>
+                    <th style="text-align:center;">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in paginacao.items %}
+                {% set n_perguntas = 0 %}
+                {% if p.perguntas_json %}
+                    {% set parsed = p.perguntas_json | from_json %}
+                    {% if parsed is iterable %}
+                        {% set n_perguntas = parsed | length %}
+                    {% endif %}
+                {% endif %}
+                <tr>
+                    <td><span class="badge badge-info">{{ p.doenca.nome }}</span></td>
+                    <td><strong>{{ p.titulo }}</strong></td>
+                    <td style="font-size:.85rem; color:#555;">{{ p.descricao or '—' }}</td>
+                    <td style="text-align:center;">
+                        {% if p.perguntas_json %}
+                        <span class="badge badge-secondary">{{ n_perguntas }} pergunta{{ 's' if n_perguntas != 1 }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:center;">
+                        {% if p.ativo %}
+                        <span class="badge badge-success">Ativo</span>
+                        {% else %}
+                        <span class="badge badge-danger">Inativo</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align:center; white-space:nowrap;">
+                        <a href="{{ url_for('admin.editar_plano', pid=p.id) }}"
+                           class="btn btn-sm btn-info" title="Editar">✎ Editar</a>
+                        <a href="{{ url_for('admin.toggle_plano', pid=p.id) }}"
+                           class="btn btn-sm {% if p.ativo %}btn-warning{% else %}btn-success{% endif %}"
+                           onclick="return confirm('Confirmar ação?')">
+                            {% if p.ativo %}✖ Desativar{% else %}✔ Ativar{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">Nenhum plano cadastrado.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if paginacao.pages > 1 %}
+<nav class="pagination-nav mt-3">
+    {% if paginacao.has_prev %}
+    <a href="{{ url_for('admin.planos', page=paginacao.prev_num, q=q, doenca_id=doenca_f, status=status_f) }}"
+       class="btn btn-outline-secondary btn-sm">‹ Anterior</a>
+    {% endif %}
+    <span class="text-muted px-3">Página {{ paginacao.page }} de {{ paginacao.pages }}</span>
+    {% if paginacao.has_next %}
+    <a href="{{ url_for('admin.planos', page=paginacao.next_num, q=q, doenca_id=doenca_f, status=status_f) }}"
+       class="btn btn-outline-secondary btn-sm">Próxima ›</a>
+    {% endif %}
+</nav>
+{% endif %}
+{% endblock %}

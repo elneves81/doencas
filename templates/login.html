@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block body_class %}login-page{% endblock %}
+
+{% block content %}
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="login-header">
+            <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="login-logo-brand">
+            <p class="login-org">Secretaria Municipal de Saúde &mdash; Guarapuava</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('auth.login') }}" class="login-form" autocomplete="off">
+            <div class="form-group">
+                <label for="username" class="form-label">Usuário (rede)</label>
+                <input type="text"
+                       id="username"
+                       name="username"
+                       class="form-control"
+                       placeholder="ex: joao.silva"
+                       required
+                       autofocus
+                       autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label for="password" class="form-label">Senha</label>
+                <div class="input-group">
+                    <input type="password"
+                           id="password"
+                           name="password"
+                           class="form-control"
+                           placeholder="••••••••"
+                           required
+                           autocomplete="current-password">
+                    <button type="button" class="btn-eye" onclick="toggleSenha()" aria-label="Mostrar senha">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full btn-lg">
+                Entrar
+            </button>
+        </form>
+
+        <div class="login-info">
+            <p>Acesso via usuário da rede municipal (LDAP)</p>
+            <p class="login-hint">Em caso de problemas, contate o suporte de TI.</p>
+        </div>
+        <div class="login-footer-info">
+            Prefeitura Municipal de Guarapuava &mdash; &copy; 2026
+        </div>
+        <div class="login-footer-brand">
+            Desenvolvido por <span class="brand-hubi">Hubi</span><span class="brand-software">Software</span>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleSenha() {
+    const inp = document.getElementById('password');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+</script>
+{% endblock %}

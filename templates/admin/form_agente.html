@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Cadastrar Agente{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="{{ url_for('admin.agentes') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
+    <h2 class="page-title">{{ 'Editar Agente' if agente else 'Novo Agente' }}</h2>
+</div>
+<div class="card" style="max-width:560px">
+    <div class="card-body">
+        <form method="POST">
+            <div class="form-group">
+                <label class="form-label">Usuário (login) *</label>
+                <input type="text" name="username" class="form-control" required
+                       value="{{ agente.username if agente else '' }}"
+                       placeholder="ex: maria.silva">
+                <small class="form-hint">Login da rede municipal ou usuário local.</small>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Nome completo *</label>
+                <input type="text" name="nome_completo" class="form-control" required
+                       value="{{ agente.nome_completo if agente else '' }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">E-mail</label>
+                <input type="email" name="email" class="form-control"
+                       value="{{ agente.email if agente else '' }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Unidade de Saúde</label>
+                <input type="text" name="unidade_saude" class="form-control"
+                       value="{{ agente.unidade_saude if agente else '' }}"
+                       placeholder="ex: UBS Boqueirão">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Senha local (opcional — para acesso sem LDAP)</label>
+                <input type="password" name="senha" class="form-control" autocomplete="new-password">
+                <small class="form-hint">Deixe em branco se o acesso for somente via rede LDAP.</small>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Salvar</button>
+                <a href="{{ url_for('admin.agentes') }}" class="btn btn-outline">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

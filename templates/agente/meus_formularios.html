@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Meus Formulários{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Meus Formulários</h2>
+    <a href="{{ url_for('agente.novo_hanseniase') }}" class="btn btn-primary">+ Novo</a>
+</div>
+
+<!-- Hanseníase -->
+<h4 class="section-subtitle">Hanseníase</h4>
+<div class="card mb-3">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr><th>Paciente</th><th>Positivos</th><th>Suspeição</th><th>Status</th><th>Data</th><th></th></tr>
+                </thead>
+                <tbody>
+                {% for f in paginacao.items %}
+                <tr>
+                    <td>{{ f.paciente.nome }}</td>
+                    <td>{{ f.total_positivos }}/14</td>
+                    <td><span class="badge suspeicao-{{ f.nivel_suspeicao }}">{{ f.nivel_suspeicao | upper }}</span></td>
+                    <td>
+                        {% if f.sincronizado %}<span class="badge status-sincronizado">Sincronizado</span>
+                        {% else %}<span class="badge status-pendente">Pendente</span>{% endif %}
+                    </td>
+                    <td>{{ f.data_preenchimento.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td><a href="{{ url_for('agente.detalhe_hanseniase', fid=f.id) }}" class="btn btn-xs btn-info">Ver</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted">Sem registros.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% if paginacao.pages > 1 %}
+<div class="pagination">
+    {% if paginacao.has_prev %}
+    <a href="{{ url_for('agente.meus_formularios', page=paginacao.prev_num) }}" class="btn btn-sm btn-outline">&laquo;</a>
+    {% endif %}
+    <span class="pag-info">{{ paginacao.page }}/{{ paginacao.pages }}</span>
+    {% if paginacao.has_next %}
+    <a href="{{ url_for('agente.meus_formularios', page=paginacao.next_num) }}" class="btn btn-sm btn-outline">&raquo;</a>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Outras avaliações -->
+<h4 class="section-subtitle">Outras Avaliações</h4>
+<div class="card mb-3">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr><th>Paciente</th><th>Formulário</th><th>Suspeição</th><th>Status</th><th>Data</th><th></th></tr>
+                </thead>
+                <tbody>
+                {% for f in paginacao_a.items %}
+                <tr>
+                    <td>{{ f.paciente.nome }}</td>
+                    <td>{{ f.plano.titulo if f.plano else f.doenca | upper }}</td>
+                    <td><span class="badge suspeicao-{{ f.nivel_suspeicao }}">{{ f.nivel_suspeicao | upper if f.nivel_suspeicao else '—' }}</span></td>
+                    <td>
+                        {% if f.sincronizado %}<span class="badge status-sincronizado">Sincronizado</span>
+                        {% else %}<span class="badge status-pendente">Pendente</span>{% endif %}
+                    </td>
+                    <td>{{ f.data_preenchimento.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td><a href="{{ url_for('agente.detalhe_avaliacao', aid=f.id) }}" class="btn btn-xs btn-info">Ver</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted">Sem registros.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% if paginacao_a.pages > 1 %}
+<div class="pagination">
+    {% if paginacao_a.has_prev %}
+    <a href="{{ url_for('agente.meus_formularios', page_a=paginacao_a.prev_num) }}" class="btn btn-sm btn-outline">&laquo;</a>
+    {% endif %}
+    <span class="pag-info">{{ paginacao_a.page }}/{{ paginacao_a.pages }}</span>
+    {% if paginacao_a.has_next %}
+    <a href="{{ url_for('agente.meus_formularios', page_a=paginacao_a.next_num) }}" class="btn btn-sm btn-outline">&raquo;</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

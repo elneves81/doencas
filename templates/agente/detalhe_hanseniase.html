@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Detalhe Formulário{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="{{ url_for('agente.meus_formularios') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
+    <h2 class="page-title">Formulário #{{ form.id }} — {{ form.paciente.nome }}</h2>
+    <a href="{{ url_for('agente.imprimir_hanseniase', fid=form.id) }}"
+       class="btn btn-sm btn-secondary" target="_blank"
+       title="Visualizar, imprimir ou exportar PDF">
+        🖨️ Imprimir / PDF
+    </a>
+</div>
+
+<div class="grid-2 mb-4">
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Resultado</h3></div>
+        <div class="card-body text-center">
+            <div class="resultado-grande suspeicao-{{ form.nivel_suspeicao }}">
+                <div class="resultado-num">{{ form.total_positivos }}/14</div>
+                <div class="resultado-label">{{ form.nivel_suspeicao | upper }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Dados</h3></div>
+        <div class="card-body">
+            <dl class="dl-grid">
+                <dt>Paciente</dt><dd>{{ form.paciente.nome }}</dd>
+                <dt>Idade</dt><dd>{{ form.paciente.idade or '—' }}</dd>
+                <dt>Telefone</dt><dd>{{ form.paciente.telefone or '—' }}</dd>
+                <dt>Data</dt><dd>{{ form.data_preenchimento.strftime('%d/%m/%Y %H:%M') }}</dd>
+                <dt>Status</dt><dd>
+                    {% if form.sincronizado %}<span class="badge status-sincronizado">Sincronizado</span>
+                    {% else %}<span class="badge status-pendente">Pendente</span>{% endif %}
+                </dd>
+            </dl>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">Respostas</h3></div>
+    <div class="card-body p-0">
+        <div class="questao-list questao-list-readonly">
+            {% set resp = [
+                ("Dormência nas mãos ou nos pés", form.dormencia_maos_pes),
+                ("Formigamentos", form.formigamentos),
+                ("Áreas adormecidas na pele", form.areas_adormecidas_pele),
+                ("Câimbras", form.caimbras),
+                ("Sensação de picadas / agulhadas", form.sensacao_picadas),
+                ("Manchas na pele", form.manchas_pele),
+                ("Dor nos nervos", form.dor_nervos),
+                ("Caroços no corpo", form.carocos_corpo),
+                ("Inchaço nas mãos e pés", form.inchaço_maos_pes),
+                ("Inchaço no restante do corpo", form.inchaco_resto),
+                ("Fraqueza nas mãos", form.fraqueza_maos),
+                ("Fraqueza nos pés", form.fraqueza_pes),
+                ("Perda de cílios / sobrancelhas", form.perda_cilios_sobrancelhas),
+                ("Histórico familiar", form.historico_familiar),
+            ] %}
+            {% for texto, val in resp %}
+            <div class="questao-item questao-item-ro {% if val %}questao-positivo{% endif %}">
+                <span class="questao-texto">{{ texto }}</span>
+                <span class="questao-resposta">{% if val %}&#10003; SIM{% else %}&#8212; Não{% endif %}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% if form.observacoes %}
+<div class="card">
+    <div class="card-header"><h3 class="card-title">Observações</h3></div>
+    <div class="card-body"><p>{{ form.observacoes }}</p></div>
+</div>
+{% endif %}
+{% endblock %}

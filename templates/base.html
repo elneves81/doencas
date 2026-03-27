@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <meta name="theme-color" content="#1a5276">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SIVD">
+    <title>{% block title %}SIVD{% endblock %} — Guarapuava</title>
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="icon" type="image/x-icon" href="/static/icons/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="/static/css/style.css?v=20260318a">
+    {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+<!-- Barra de status offline -->
+<div id="offline-bar" class="offline-bar hidden">
+    <span>&#9888; Modo offline — dados serão sincronizados quando houver conexão</span>
+</div>
+
+{% if current_user.is_authenticated %}
+<nav class="navbar">
+    <div class="navbar-brand">
+        <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="navbar-logo-brand">
+        {% if current_user.is_superadmin() %}
+        <span class="badge-perfil superadmin">SuperAdmin</span>
+        {% elif current_user.is_admin() %}
+        <span class="badge-perfil admin">Admin</span>
+        {% else %}
+        <span class="badge-perfil agente">Agente</span>
+        {% endif %}
+    </div>
+    <div class="navbar-menu">
+        {% if current_user.is_superadmin() %}
+        {# ── SuperAdmin: acesso total ── #}
+        <a href="{{ url_for('admin.dashboard') }}" class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('admin.formularios') }}" class="nav-link {% if request.endpoint == 'admin.formularios' %}active{% endif %}">Formulários</a>
+        <a href="{{ url_for('admin.pacientes') }}" class="nav-link {% if request.endpoint == 'admin.pacientes' %}active{% endif %}">Pacientes</a>
+        <a href="{{ url_for('admin.usuarios') }}" class="nav-link {% if request.endpoint in ('admin.usuarios','admin.detalhe_usuario') %}active{% endif %}">Usuários</a>
+        <a href="{{ url_for('admin.unidades') }}" class="nav-link {% if request.endpoint in ('admin.unidades','admin.nova_unidade','admin.editar_unidade') %}active{% endif %}">Unidades</a>
+        <a href="{{ url_for('admin.doencas') }}" class="nav-link {% if request.endpoint in ('admin.doencas','admin.nova_doenca','admin.editar_doenca') %}active{% endif %}">Doenças</a>
+        <a href="{{ url_for('admin.planos') }}" class="nav-link {% if request.endpoint in ('admin.planos','admin.novo_plano','admin.editar_plano') %}active{% endif %}">Planos</a>
+        <a href="{{ url_for('admin.importar_ldap') }}" class="nav-link {% if request.endpoint == 'admin.importar_ldap' %}active{% endif %}">Importar AD</a>
+        <a href="{{ url_for('admin.relatorios') }}" class="nav-link {% if request.endpoint == 'admin.relatorios' %}active{% endif %}">Relatórios</a>
+        <a href="{{ url_for('admin.mapa_calor') }}" class="nav-link {% if request.endpoint == 'admin.mapa_calor' %}active{% endif %}">&#127759; Mapa</a>
+        {% elif current_user.is_admin() %}
+        {# ── Admin: apenas visualização e operação ── #}
+        <a href="{{ url_for('admin.dashboard') }}" class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('admin.formularios') }}" class="nav-link {% if request.endpoint == 'admin.formularios' %}active{% endif %}">Formulários</a>
+        <a href="{{ url_for('admin.pacientes') }}" class="nav-link {% if request.endpoint == 'admin.pacientes' %}active{% endif %}">Pacientes</a>
+        <a href="{{ url_for('admin.unidades') }}" class="nav-link {% if request.endpoint == 'admin.unidades' %}active{% endif %}">Unidades</a>
+        <a href="{{ url_for('admin.relatorios') }}" class="nav-link {% if request.endpoint == 'admin.relatorios' %}active{% endif %}">Relatórios</a>
+        <a href="{{ url_for('admin.mapa_calor') }}" class="nav-link {% if request.endpoint == 'admin.mapa_calor' %}active{% endif %}">&#127759; Mapa</a>
+        {% else %}
+        <a href="{{ url_for('agente.dashboard') }}" class="nav-link {% if request.endpoint == 'agente.dashboard' %}active{% endif %}">Início</a>
+        <a href="{{ url_for('agente.novo_hanseniase') }}" class="nav-link {% if request.endpoint == 'agente.novo_hanseniase' %}active{% endif %}">Novo Formulário</a>
+        <a href="{{ url_for('agente.meus_formularios') }}" class="nav-link {% if request.endpoint == 'agente.meus_formularios' %}active{% endif %}">Meus Registros</a>
+        {% endif %}
+        <div class="nav-user">
+            <span class="nav-username">{{ current_user.nome_completo.split()[0] }}</span>
+            <button id="btn-instalar-pwa" hidden onclick="instalarPWA()" class="nav-link btn-pwa-install" title="Instalar aplicativo">&#128442; Instalar</button>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link logout">Sair</a>
+        </div>
+    </div>
+    <button class="navbar-toggle" onclick="toggleMenu()" aria-label="Menu">&#9776;</button>
+</nav>
+{% endif %}
+
+<main class="main-content {% if not current_user.is_authenticated %}full-height{% endif %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-container">
+        {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">
+            <span>{{ msg }}</span>
+            <button onclick="this.parentElement.remove()" class="alert-close">&times;</button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+    <div class="footer-inner">
+        <span>Prefeitura Municipal de Guarapuava &mdash; Secretaria Municipal de Saúde</span>
+        <span class="footer-dev">Desenvolvido por <span class="brand-hubi">Hubi</span><span class="brand-software">Software</span></span>
+        <span id="sync-status" class="sync-status"></span>
+    </div>
+</footer>
+
+<script src="/static/js/app.js?v=20260326a"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

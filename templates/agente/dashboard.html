@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Início — Agente{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Olá, {{ current_user.nome_completo.split()[0] }} 👋</h2>
+    <p class="page-subtitle">{{ current_user.unidade_saude or 'Agente de Saúde' }}</p>
+</div>
+
+<!-- Banner offline pendente -->
+{% if pendentes_sync > 0 %}
+<div class="alert alert-warning sync-banner">
+    <strong>&#128247; {{ pendentes_sync }} formulário(s) aguardando sincronização.</strong>
+    <button class="btn btn-sm btn-warning ml-2" onclick="SyncManager.forcarSync()">Sincronizar agora</button>
+</div>
+{% endif %}
+
+<div class="stats-grid stats-grid-3">
+    <div class="stat-card stat-primary">
+        <div class="stat-icon">&#128203;</div>
+        <div class="stat-value">{{ total }}</div>
+        <div class="stat-label">Meus formulários</div>
+    </div>
+    <div class="stat-card stat-warning">
+        <div class="stat-icon">&#128247;</div>
+        <div class="stat-value">{{ pendentes_sync }}</div>
+        <div class="stat-label">Aguardando sync</div>
+    </div>
+    <div class="stat-card stat-success">
+        <div class="stat-icon">&#128100;</div>
+        <div class="stat-value" id="offline-count">...</div>
+        <div class="stat-label">Armazenados offline</div>
+    </div>
+</div>
+
+<!-- Ações de novo formulário -->
+<div class="hero-action" style="display:flex;flex-wrap:wrap;gap:.75rem;">
+    <a href="{{ url_for('agente.novo_hanseniase') }}" class="btn btn-primary btn-xl btn-full-mobile">
+        <span class="btn-icon">&#43;</span> Novo Formulário — Hanseníase
+    </a>
+    {% for plano in planos_ativos %}
+    <a href="{{ url_for('agente.novo_avaliacao', plano_id=plano.id) }}" class="btn btn-secondary btn-xl btn-full-mobile">
+        <span class="btn-icon">&#43;</span> {{ plano.titulo }}
+    </a>
+    {% endfor %}
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h3 class="card-title">Últimos registros</h3>
+        <a href="{{ url_for('agente.meus_formularios') }}" class="btn btn-sm btn-outline">Ver todos</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr><th>Paciente</th><th>Doença</th><th>Suspeição</th><th>Data</th><th>Sync</th></tr>
+                </thead>
+                <tbody>
+                {% set all_forms = [] %}
+                {% for f in formularios_h %}{% set _ = all_forms.append(('h', f)) %}{% endfor %}
+                {% for f in formularios_a %}{% set _ = all_forms.append(('a', f)) %}{% endfor %}
+                {% if all_forms %}
+                {% for tipo, f in all_forms | sort(attribute='1.data_preenchimento', reverse=True) %}
+                <tr>
+                    <td>{{ f.paciente.nome }}</td>
+                    <td>{% if tipo == 'h' %}Hanseníase{% else %}{{ f.plano.titulo if f.plano else f.doenca | upper }}{% endif %}</td>
+                    <td><span class="badge suspeicao-{{ f.nivel_suspeicao }}">{{ f.nivel_suspeicao | upper }}</span></td>
+                    <td>{{ f.data_preenchimento.strftime('%d/%m %H:%M') }}</td>
+                    <td>{% if f.sincronizado %}&#10003;{% else %}<span class="text-warning">&#9201;</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted">Nenhum registro ainda.</td></tr>
+                {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    SyncManager.contarOffline().then(n => {
+        document.getElementById('offline-count').textContent = n;
+    });
+});
+</script>
+{% endblock %}

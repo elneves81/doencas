@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Gerenciar Usuários{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">&#128101; Gerenciar Usuários</h2>
+    <a href="{{ url_for('admin.novo_agente') }}" class="btn btn-success">+ Novo Usuário</a>
+</div>
+
+<!-- ═══ Filtros ═══ -->
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="GET" class="filter-form" style="flex-wrap:wrap; gap:.75rem;">
+            <input type="text" name="q" value="{{ q }}"
+                   placeholder="&#128269; Buscar por nome, login ou e-mail…"
+                   class="form-control" style="flex:3; min-width:220px;">
+            <select name="perfil" class="form-control" style="flex:1; min-width:140px;">
+                <option value="">Todos os perfis</option>
+                <option value="admin"  {% if perfil_f == 'admin'  %}selected{% endif %}>Administrador</option>
+                <option value="agente" {% if perfil_f == 'agente' %}selected{% endif %}>Agente de Saúde</option>
+            </select>
+            <select name="unidade" class="form-control" style="flex:2; min-width:180px;">
+                <option value="">Todas as unidades</option>
+                {% for u in unidades_disponiveis %}
+                <option value="{{ u }}" {% if unidade_f == u %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="form-control" style="flex:1; min-width:130px;">
+                <option value="">Todos os status</option>
+                <option value="ativo"   {% if status_f == 'ativo'   %}selected{% endif %}>Ativo</option>
+                <option value="inativo" {% if status_f == 'inativo' %}selected{% endif %}>Inativo</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            {% if q or perfil_f or status_f or unidade_f %}
+            <a href="{{ url_for('admin.usuarios') }}" class="btn btn-outline">Limpar</a>
+            {% endif %}
+        </form>
+        <p class="text-muted mt-2" style="font-size:.84rem; margin:0;">
+            {{ total }} usuário(s) encontrado(s)
+        </p>
+    </div>
+</div>
+
+<!-- ═══ Tabela ═══ -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Nome</th>
+                        <th>Login</th>
+                        <th>E-mail</th>
+                        <th>Unidade</th>
+                        <th>Perfil</th>
+                        <th>Último acesso</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for u in paginacao.items %}
+                <tr class="{% if not u.ativo %}row-disabled{% endif %}">
+                    <td class="text-muted" style="font-size:.8rem;">{{ u.id }}</td>
+                    <td style="font-weight:600;">{{ u.nome_completo }}</td>
+                    <td><code class="code-sam">{{ u.username }}</code></td>
+                    <td style="font-size:.82rem;">{{ u.email or '—' }}</td>
+                    <td style="font-size:.82rem;">{{ u.unidade_saude or '—' }}</td>
+                    <td>
+                        {% if u.perfil == 'admin' %}
+                        <span class="badge badge-danger">Admin</span>
+                        {% else %}
+                        <span class="badge badge-info">Agente</span>
+                        {% endif %}
+                    </td>
+                    <td style="font-size:.82rem; white-space:nowrap;">
+                        {{ u.ultimo_acesso.strftime('%d/%m/%Y %H:%M') if u.ultimo_acesso else '—' }}
+                    </td>
+                    <td>
+                        {% if u.ativo %}
+                        <span class="badge badge-success">Ativo</span>
+                        {% else %}
+                        <span class="badge badge-danger">Inativo</span>
+                        {% endif %}
+                    </td>
+                    <td style="white-space:nowrap;">
+                        <a href="{{ url_for('admin.detalhe_usuario', uid=u.id) }}"
+                           class="btn btn-xs btn-info" title="Ver / Editar">✎ Editar</a>
+                        <a href="{{ url_for('admin.toggle_usuario', uid=u.id) }}"
+                           class="btn btn-xs {% if u.ativo %}btn-warning{% else %}btn-success{% endif %}"
+                           onclick="return confirm('Confirmar?')"
+                           title="{{ 'Desativar' if u.ativo else 'Ativar' }}">
+                            {% if u.ativo %}✖ Desativar{% else %}✔ Ativar{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="text-center text-muted">Nenhum usuário encontrado.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if paginacao.pages > 1 %}
+<div class="pagination">
+    {% if paginacao.has_prev %}
+    <a href="{{ url_for('admin.usuarios', page=paginacao.prev_num, q=q, perfil=perfil_f, status=status_f) }}"
+       class="btn btn-sm btn-outline">&laquo; Anterior</a>
+    {% endif %}
+    <span class="pag-info">{{ paginacao.page }} / {{ paginacao.pages }}</span>
+    {% if paginacao.has_next %}
+    <a href="{{ url_for('admin.usuarios', page=paginacao.next_num, q=q, perfil=perfil_f, status=status_f) }}"
+       class="btn btn-sm btn-outline">Próxima &raquo;</a>
+    {% endif %}
+</div>
+{% endif %}
+
+<style>
+.row-disabled td { opacity: .55; }
+.code-sam {
+    background:#f0f4f8; padding:.15rem .4rem; border-radius:4px;
+    font-family:monospace; font-size:.83rem; color:#1a5276;
+}
+</style>
+{% endblock %}

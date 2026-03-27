@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Agentes de Saúde{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Agentes de Saúde</h2>
+    <a href="{{ url_for('admin.novo_agente') }}" class="btn btn-success">+ Novo agente</a>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr><th>#</th><th>Nome</th><th>Usuário</th><th>Unidade</th><th>Último acesso</th><th>Ativo</th><th>Ações</th></tr>
+                </thead>
+                <tbody>
+                {% for ag in agentes %}
+                <tr class="{% if not ag.ativo %}row-disabled{% endif %}">
+                    <td>{{ ag.id }}</td>
+                    <td>{{ ag.nome_completo }}</td>
+                    <td>{{ ag.username }}</td>
+                    <td>{{ ag.unidade_saude or '—' }}</td>
+                    <td>{{ ag.ultimo_acesso.strftime('%d/%m/%Y %H:%M') if ag.ultimo_acesso else '—' }}</td>
+                    <td>
+                        {% if ag.ativo %}
+                        <span class="badge badge-success">Ativo</span>
+                        {% else %}
+                        <span class="badge badge-danger">Inativo</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{{ url_for('admin.toggle_agente', aid=ag.id) }}"
+                           class="btn btn-xs {% if ag.ativo %}btn-warning{% else %}btn-success{% endif %}"
+                           onclick="return confirm('Confirmar?')">
+                            {{ 'Desativar' if ag.ativo else 'Ativar' }}
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted">Nenhum agente cadastrado.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

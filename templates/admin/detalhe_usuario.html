@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}{{ usuario.nome_completo }} — Usuário #{{ usuario.id }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="{{ url_for('admin.usuarios') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
+    <h2 class="page-title">&#128100; {{ usuario.nome_completo }}</h2>
+    <span class="badge {% if usuario.perfil == 'superadmin' %}badge-warning{% elif usuario.perfil == 'admin' %}badge-danger{% else %}badge-info{% endif %}" style="font-size:.9rem; padding:.4rem .9rem;">
+        {% if usuario.perfil == 'superadmin' %}SuperAdministrador{% elif usuario.perfil == 'admin' %}Administrador{% else %}Agente de Saúde{% endif %}
+    </span>
+    {% if not usuario.ativo %}
+    <span class="badge badge-danger" style="font-size:.9rem; padding:.4rem .9rem;">INATIVO</span>
+    {% endif %}
+</div>
+
+<div class="grid-2 mb-4">
+
+    <!-- ══ Dados e permissões ══ -->
+    <div class="card">
+        <div class="card-header card-header-blue">
+            <h3 class="card-title">&#9998; Dados e Permissões</h3>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('admin.editar_usuario', uid=usuario.id) }}">
+                <div class="form-group">
+                    <label class="form-label">Login (username)</label>
+                    <input type="text" class="form-control" value="{{ usuario.username }}" disabled
+                           style="background:#f8f9fa; color:var(--text-light);">
+                    <small class="form-hint">Login não pode ser alterado.</small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nome completo *</label>
+                    <input type="text" name="nome_completo" class="form-control"
+                           value="{{ usuario.nome_completo }}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">E-mail</label>
+                    <input type="email" name="email" class="form-control"
+                           value="{{ usuario.email or '' }}" placeholder="usuario@guarapuava.pr.gov.br">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Unidade de Saúde</label>
+                    <select name="unidade_saude" class="form-control">
+                        <option value="">-- Nenhuma / Não definida --</option>
+                        {% for u in unidades %}
+                        <option value="{{ u.nome }}"
+                            {% if usuario.unidade_saude == u.nome %}selected{% endif %}>
+                            {{ u.nome }}
+                        </option>
+                        {% endfor %}
+                        {# Se o valor salvo não constar na lista, mostra mesmo assim #}
+                        {% if usuario.unidade_saude and usuario.unidade_saude not in (unidades | map(attribute='nome') | list) %}
+                        <option value="{{ usuario.unidade_saude }}" selected>{{ usuario.unidade_saude }}</option>
+                        {% endif %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Permissão / Perfil</label>
+                    <select name="perfil" class="form-control">
+                        <option value="agente" {% if usuario.perfil == 'agente' %}selected{% endif %}>
+                            Agente de Saúde — acesso básico
+                        </option>
+                        <option value="admin" {% if usuario.perfil == 'admin' %}selected{% endif %}>
+                            Administrador — painel, formulários e relatórios
+                        </option>
+                        <option value="superadmin" {% if usuario.perfil == 'superadmin' %}selected{% endif %}>
+                            SuperAdministrador — acesso total (usuários, LDAP, configurações)
+                        </option>
+                    </select>
+                    {% if usuario.id == current_user.id %}
+                    <small class="form-hint" style="color:#c0392b;">
+                        &#9888; Você não pode rebaixar sua própria conta.
+                    </small>
+                    {% endif %}
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">
+                    &#10003; Salvar Alterações
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ══ Coluna direita: senha + info + ações ══ -->
+    <div style="display:flex; flex-direction:column; gap:1.25rem;">
+
+        <!-- Resumo -->
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">&#128202; Resumo</h3></div>
+            <div class="card-body">
+                <dl class="dl-grid">
+                    <dt>ID</dt>             <dd>#{{ usuario.id }}</dd>
+                    <dt>Criado em</dt>      <dd>{{ usuario.criado_em.strftime('%d/%m/%Y %H:%M') }}</dd>
+                    <dt>Último acesso</dt>
+                    <dd>{{ usuario.ultimo_acesso.strftime('%d/%m/%Y %H:%M') if usuario.ultimo_acesso else '—' }}</dd>
+                    <dt>Formulários</dt>    <dd>{{ total_forms }}</dd>
+                    <dt>Autenticação</dt>
+                    <dd>
+                        {% if usuario.senha_hash %}
+                        <span class="badge badge-warning">Senha local</span>
+                        {% else %}
+                        <span class="badge badge-info">LDAP / Active Directory</span>
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- Alterar senha -->
+        <div class="card">
+            <div class="card-header" style="background:#fef9e7; border-bottom:2px solid #f39c12;">
+                <h3 class="card-title" style="color:#784212;">&#128274; Alterar Senha</h3>
+            </div>
+            <div class="card-body">
+                <p class="text-muted" style="font-size:.85rem; margin-bottom:1rem;">
+                    Define uma senha local para o usuário (útil quando o LDAP estiver indisponível).
+                </p>
+                <form method="POST" action="{{ url_for('admin.alterar_senha_usuario', uid=usuario.id) }}">
+                    <div class="form-group">
+                        <label class="form-label">Nova senha</label>
+                        <div class="input-group">
+                            <input type="password" name="nova_senha" id="nova_senha" class="form-control"
+                                   placeholder="Mínimo 6 caracteres" required minlength="6">
+                            <button type="button" class="btn-eye" onclick="togglePwd('nova_senha')">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="2" width="18">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Confirmar nova senha</label>
+                        <input type="password" name="conf_senha" id="conf_senha" class="form-control"
+                               placeholder="Repita a senha" required minlength="6">
+                    </div>
+                    <button type="submit" class="btn btn-warning" style="width:100%;"
+                            onclick="return validarSenhas()">
+                        &#128274; Alterar Senha
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Ações rápidas -->
+        <div class="card">
+            <div class="card-header"><h3 class="card-title">&#9889; Ações</h3></div>
+            <div class="card-body" style="display:flex; flex-direction:column; gap:.6rem;">
+                <a href="{{ url_for('admin.toggle_usuario', uid=usuario.id) }}"
+                   class="btn {% if usuario.ativo %}btn-warning{% else %}btn-success{% endif %}"
+                   onclick="return confirm('Confirmar {{ 'desativação' if usuario.ativo else 'ativação' }} do usuário?')">
+                    {% if usuario.ativo %}
+                    &#10006; Desativar usuário
+                    {% else %}
+                    &#10003; Ativar usuário
+                    {% endif %}
+                </a>
+                {% if usuario.id != current_user.id %}
+                <form method="POST" action="{{ url_for('admin.excluir_usuario', uid=usuario.id) }}"
+                      onsubmit="return confirm('⚠ Excluir permanentemente o usuário {{ usuario.username }}? Esta ação não pode ser desfeita.')">
+                    <button type="submit" class="btn btn-danger" style="width:100%;">
+                        &#128465; Excluir permanentemente
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+function togglePwd(id) {
+    const inp = document.getElementById(id);
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function validarSenhas() {
+    const a = document.getElementById('nova_senha').value;
+    const b = document.getElementById('conf_senha').value;
+    if (a !== b) { alert('As senhas não coincidem.'); return false; }
+    if (a.length < 6) { alert('A senha deve ter pelo menos 6 caracteres.'); return false; }
+    return true;
+}
+</script>
+{% endblock %}

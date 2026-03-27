@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{% if doenca %}Editar Doença{% else %}Nova Doença{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">
+        {% if doenca %}✎ Editar Doença{% else %}+ Nova Doença{% endif %}
+    </h2>
+    <a href="{{ url_for('admin.doencas') }}" class="btn btn-outline">← Voltar</a>
+</div>
+
+<div class="card" style="max-width:680px;">
+    <div class="card-body">
+        <form method="POST"
+              action="{% if doenca %}{{ url_for('admin.editar_doenca', did=doenca.id) }}{% else %}{{ url_for('admin.nova_doenca') }}{% endif %}">
+
+            <div class="form-group">
+                <label>Código <span class="text-danger">*</span></label>
+                <input type="text" name="codigo" class="form-control"
+                       value="{{ doenca.codigo if doenca else '' }}"
+                       {% if doenca %}readonly{% endif %}
+                       maxlength="30" required
+                       placeholder="Ex.: dengue  (minúsculas, sem espaços)">
+                {% if doenca %}
+                <small class="text-muted">O código não pode ser alterado após a criação.</small>
+                {% else %}
+                <small class="text-muted">Identificador único em letras minúsculas e sem espaços.</small>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label>Nome <span class="text-danger">*</span></label>
+                <input type="text" name="nome" class="form-control"
+                       value="{{ doenca.nome if doenca else '' }}"
+                       maxlength="100" required
+                       placeholder="Ex.: Dengue">
+            </div>
+
+            <div class="form-group">
+                <label>Descrição</label>
+                <textarea name="descricao" class="form-control" rows="3"
+                          placeholder="Descrição opcional da doença e seus critérios de triagem.">{{ doenca.descricao if doenca else '' }}</textarea>
+            </div>
+
+            <div class="form-group mt-3" style="display:flex; gap:.75rem;">
+                <button type="submit" class="btn btn-primary">
+                    {% if doenca %}Salvar alterações{% else %}Cadastrar doença{% endif %}
+                </button>
+                <a href="{{ url_for('admin.doencas') }}" class="btn btn-outline">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

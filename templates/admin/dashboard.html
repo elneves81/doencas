@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Dashboard Admin{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Dashboard Administrativo</h2>
+    <p class="page-subtitle">Visão geral do sistema de suspeição</p>
+</div>
+
+<div class="stats-grid">
+    <a href="{{ url_for('admin.pacientes') }}" class="stat-card stat-primary stat-card-link">
+        <div class="stat-icon">&#128100;</div>
+        <div class="stat-value">{{ total_pacientes }}</div>
+        <div class="stat-label">Pacientes cadastrados</div>
+    </a>
+    <a href="{{ url_for('admin.agentes') }}" class="stat-card stat-info stat-card-link">
+        <div class="stat-icon">&#128101;</div>
+        <div class="stat-value">{{ total_agentes }}</div>
+        <div class="stat-label">Agentes ativos</div>
+    </a>
+    <a href="{{ url_for('admin.formularios') }}" class="stat-card stat-success stat-card-link">
+        <div class="stat-icon">&#128203;</div>
+        <div class="stat-value">{{ total_formularios }}</div>
+        <div class="stat-label">Formulários total</div>
+    </a>
+    <a href="{{ url_for('admin.formularios', status='pendente') }}" class="stat-card stat-warning stat-card-link">
+        <div class="stat-icon">&#9201;</div>
+        <div class="stat-value">{{ pendentes }}</div>
+        <div class="stat-label">Pendentes revisão</div>
+    </a>
+    <a href="{{ url_for('admin.formularios', suspeicao='alto') }}" class="stat-card stat-danger stat-card-link">
+        <div class="stat-icon">&#9888;</div>
+        <div class="stat-value">{{ altos }}</div>
+        <div class="stat-label">Suspeição ALTA</div>
+    </a>
+    <a href="{{ url_for('admin.formularios') }}" class="stat-card stat-secondary stat-card-link">
+        <div class="stat-icon">&#128197;</div>
+        <div class="stat-value">{{ mes_atual }}</div>
+        <div class="stat-label">Formulários este mês</div>
+    </a>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h3 class="card-title">Últimos formulários recebidos</h3>
+        <a href="{{ url_for('admin.formularios') }}" class="btn btn-sm btn-outline">Ver todos</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Paciente</th>
+                        <th>Agente</th>
+                        <th>Suspeição</th>
+                        <th>Status</th>
+                        <th>Data</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for f in ultimos %}
+                <tr>
+                    <td>{{ f.id }}</td>
+                    <td>{{ f.paciente.nome }}</td>
+                    <td>{{ f.agente.nome_completo }}</td>
+                    <td>
+                        <span class="badge suspeicao-{{ f.nivel_suspeicao }}">
+                            {{ f.nivel_suspeicao | upper }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if f.status == 'revisado' %}<span class="badge status-sincronizado">✔ Revisado</span>
+                        {% elif f.status == 'descartado' %}<span class="badge" style="background:#888;color:#fff">Descartado</span>
+                        {% else %}<span class="badge status-pendente">⏳ Pendente</span>{% endif %}
+                    </td>
+                    <td>{{ f.data_preenchimento.strftime('%d/%m/%Y %H:%M') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted">Nenhum formulário encontrado.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header"><h3 class="card-title">Acesso rápido</h3></div>
+    <div class="card-body">
+        <div class="quick-actions">
+            <a href="{{ url_for('admin.formularios', status='pendente') }}" class="btn btn-warning">
+                Revisar pendentes ({{ pendentes }})
+            </a>
+            <a href="{{ url_for('admin.formularios', suspeicao='alto') }}" class="btn btn-danger">
+                Alta suspeição ({{ altos }})
+            </a>
+            <a href="{{ url_for('admin.novo_agente') }}" class="btn btn-success">
+                Cadastrar agente
+            </a>
+            <a href="{{ url_for('admin.relatorios') }}" class="btn btn-info">
+                Relatórios
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

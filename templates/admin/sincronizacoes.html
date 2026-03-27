@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Sincronizações{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="{{ url_for('admin.relatorios') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
+    <h2 class="page-title">Log de Sincronizações</h2>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Data/Hora</th><th>Agente</th><th>Tipo</th>
+                        <th>Enviados</th><th>Recebidos</th><th>Status</th><th>Mensagem</th><th>IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for l in logs %}
+                <tr>
+                    <td>{{ l.data_hora.strftime('%d/%m/%Y %H:%M:%S') }}</td>
+                    <td>{{ l.agente_id }}</td>
+                    <td>{{ l.tipo }}</td>
+                    <td>{{ l.registros_enviados }}</td>
+                    <td>{{ l.registros_recebidos }}</td>
+                    <td><span class="badge badge-{{ 'success' if l.status == 'sucesso' else 'warning' }}">{{ l.status }}</span></td>
+                    <td>{{ l.mensagem or '—' }}</td>
+                    <td>{{ l.ip_origem or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted">Sem registros.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

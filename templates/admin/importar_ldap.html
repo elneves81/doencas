@@ -1,0 +1,598 @@
+{% extends "base.html" %}
+{% block title %}Importação LDAP / Active Directory{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Importação LDAP / Active Directory</h2>
+    <p class="page-subtitle">Busque e importe usuários do domínio Guarapuava diretamente para o sistema</p>
+</div>
+
+<!-- ═══════════════ CONFIGURAÇÃO DO SERVIDOR ═══════════════ -->
+<div class="card mb-4" id="card-config">
+    <div class="card-header card-header-blue">
+        <h3 class="card-title">&#128272; Configuração do Servidor LDAP</h3>
+        <span id="badge-conexao" class="badge-conexao hidden"></span>
+    </div>
+    <div class="card-body">
+        <div class="ldap-form-grid">
+            <div class="form-group lg">
+                <label class="form-label">Servidor / Host *</label>
+                <input type="text" id="l_host" class="form-control" value="{{ cfg.host }}" placeholder="10.0.0.200">
+            </div>
+            <div class="form-group sm">
+                <label class="form-label">Porta *</label>
+                <input type="number" id="l_porta" class="form-control" value="{{ cfg.porta }}" min="1" max="65535">
+            </div>
+            <div class="form-group sm">
+                <label class="form-label">Usar SSL/TLS</label>
+                <select id="l_ssl" class="form-control">
+                    <option value="0" {% if not cfg.ssl %}selected{% endif %}>Não</option>
+                    <option value="1" {% if cfg.ssl %}selected{% endif %}>Sim</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="ldap-form-grid">
+            <div class="form-group lg">
+                <label class="form-label">Usuário (UPN / DOMÍNIO\usuário ou DN) *</label>
+                <input type="text" id="l_usuario" class="form-control" value="elber.pmg@guarapuava.pr.gov.br"
+                       placeholder="usuario@dominio.com — ou só: elber.pmg (auto-completa)">
+            </div>
+            <div class="form-group lg">
+                <label class="form-label">Senha *</label>
+                <div class="input-group">
+                    <input type="password" id="l_senha" class="form-control" value="" placeholder="••••••••">
+                    <button type="button" class="btn-eye" onclick="toggleSenhaLdap()" title="Mostrar/ocultar senha">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Base DN *</label>
+            <input type="text" id="l_base_dn" class="form-control" value="{{ cfg.base_dn }}"
+                   placeholder="DC=guarapuava,DC=pr,DC=gov,DC=br">
+        </div>
+
+        <div class="ldap-form-grid">
+            <div class="form-group lg">
+                <label class="form-label">Filtro de Busca <span class="form-hint-inline">(opcional)</span></label>
+                <input type="text" id="l_filtro" class="form-control" value="{{ cfg.filtro }}"
+                       placeholder="(objectClass=user)">
+                <small class="form-hint">Deixe vazio para usar o filtro padrão</small>
+            </div>
+            <div class="form-group sm">
+                <label class="form-label">Limite de Resultados</label>
+                <input type="number" id="l_limite" class="form-control" value="{{ cfg.limite }}" min="1" max="10000">
+                <small class="form-hint">Máximo: 10000 usuários (padrão: 500)</small>
+            </div>
+            <div class="form-group lg">
+                <label class="form-label">Filtro por Nome</label>
+                <input type="text" id="l_nome_filtro" class="form-control" placeholder="Digite parte do nome ou login">
+                <small class="form-hint">Filtra por nome ou login</small>
+            </div>
+        </div>
+
+        <div class="ldap-btn-row">
+            <button class="btn btn-outline" id="btn-testar" onclick="testarConexao()">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                </svg>
+                Testar Conexão
+            </button>
+            <button class="btn btn-primary" id="btn-buscar" onclick="buscarUsuarios()">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                Pré-visualizar Usuários
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════ IMPORTAÇÃO EM LOTES ═══════════════ -->
+<div class="card mb-4" id="card-lotes">
+    <div class="card-header" style="background:#f0f7ff; border-bottom:2px solid #2e86c1;">
+        <h3 class="card-title" style="color:#1a5276;">&#128101; Importação em Lotes</h3>
+        <span class="form-hint-inline">Recomendado para importar muitos usuários de uma vez</span>
+    </div>
+    <div class="card-body">
+        <div class="info-box info-box-blue mb-3">
+            <strong>&#9432; Como funciona:</strong>
+            <ol style="margin:.5rem 0 0 1.25rem; line-height:2;">
+                <li>Configure o servidor LDAP acima e clique em <em>Pré-visualizar Usuários</em></li>
+                <li>Selecione os usuários que deseja importar na tabela abaixo</li>
+                <li>Defina o perfil padrão e a unidade de saúde, depois clique em <em>Importar Selecionados</em></li>
+            </ol>
+        </div>
+
+        <div class="ldap-import-opts" id="import-opts" style="display:none;">
+            <div class="form-group" style="flex:2">
+                <label class="form-label">Perfil padrão para novos usuários</label>
+                <select id="l_perfil" class="form-control">
+                    <option value="agente">Agente de Saúde</option>
+                    <option value="admin">Administrador</option>
+                </select>
+            </div>
+            <div class="form-group" style="flex:3">
+                <label class="form-label">Unidade de saúde padrão <span class="form-hint-inline">(opcional)</span></label>
+                <input type="text" id="l_unidade" class="form-control" placeholder="ex: UBS Centro — deixe vazio para usar o departamento do AD">
+            </div>
+            <div class="form-group" style="align-self:flex-end;">
+                <button class="btn btn-success btn-lg" id="btn-importar" onclick="importarSelecionados()" disabled>
+                    &#8595; Importar Selecionados (<span id="cnt-sel">0</span>)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════ RESULTADO DA BUSCA ═══════════════ -->
+<div id="resultado-busca" style="display:none;">
+    <div class="card">
+        <div class="card-header">
+            <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap;">
+                <h3 class="card-title">Usuários encontrados: <span id="total-encontrados" class="badge badge-info badge-lg">0</span></h3>
+                <div style="display:flex; gap:.5rem; align-items:center; margin-left:auto;">
+                    <button class="btn btn-sm btn-outline" onclick="selecionarTodos(true)">Selecionar todos</button>
+                    <button class="btn btn-sm btn-outline" onclick="selecionarTodos(false)">Desmarcar todos</button>
+                    <button class="btn btn-sm btn-outline" onclick="selecionarNovos()">Só novos</button>
+                    <input type="text" id="filtro-rapido" class="form-control form-control-sm"
+                           placeholder="&#128269; Filtrar na lista..." oninput="filtrarRapido(this.value)"
+                           style="width:200px">
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height:520px; overflow-y:auto;">
+                <table class="table table-ldap" id="tabela-usuarios">
+                    <thead style="position:sticky; top:0; z-index:1;">
+                        <tr>
+                            <th style="width:42px;">
+                                <input type="checkbox" id="chk-all" onchange="selecionarTodos(this.checked)" title="Selecionar todos">
+                            </th>
+                            <th>Login</th>
+                            <th>Nome completo</th>
+                            <th>Departamento</th>
+                            <th>Cargo</th>
+                            <th>E-mail</th>
+                            <th>Status AD</th>
+                            <th>No sistema</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-usuarios"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer-custom" id="footer-paginacao">
+            <div id="paginacao-controles" style="display:none; align-items:center; gap:.5rem; flex-wrap:wrap;">
+                <span id="info-pagina" class="text-muted" style="flex:1; min-width:200px;"></span>
+                <div id="paginacao-btns" style="display:flex; gap:.35rem; flex-wrap:wrap;"></div>
+            </div>
+            <span id="info-selecao" class="text-muted">Nenhum selecionado</span>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════ PROGRESSO DE IMPORTAÇÃO ═══════════════ -->
+<div id="card-progresso" style="display:none;" class="card mt-3">
+    <div class="card-body">
+        <div class="progresso-wrap">
+            <div class="progresso-label" id="prog-label">Importando...</div>
+            <div class="progresso-bar-track">
+                <div class="progresso-bar-fill" id="prog-bar" style="width:0%"></div>
+            </div>
+            <div class="progresso-pct" id="prog-pct">0%</div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ─── Estado ────────────────────────────────────────────────
+let _dadosUsuarios  = [];   // todos os usuários retornados
+let _dadosFiltrados = [];   // após filtro rápido
+let _selecionados   = new Set();  // usernames selecionados
+let _paginaAtual    = 0;
+const POR_PAGINA    = 100;
+
+// ─── Helpers ───────────────────────────────────────────────
+function vals() {
+    return {
+        host:        document.getElementById('l_host').value.trim(),
+        porta:       parseInt(document.getElementById('l_porta').value) || 389,
+        ssl:         document.getElementById('l_ssl').value === '1',
+        usuario:     document.getElementById('l_usuario').value.trim(),
+        senha:       document.getElementById('l_senha').value,
+        base_dn:     document.getElementById('l_base_dn').value.trim(),
+        filtro:      document.getElementById('l_filtro').value.trim(),
+        limite:      parseInt(document.getElementById('l_limite').value) || 500,
+        nome_filtro: document.getElementById('l_nome_filtro').value.trim(),
+    };
+}
+
+function setBadge(ok, msg) {
+    const b = document.getElementById('badge-conexao');
+    b.className = `badge-conexao ${ok ? 'badge-ok' : 'badge-erro'}`;
+    b.textContent = (ok ? '✓ ' : '✗ ') + msg;
+    b.classList.remove('hidden');
+}
+
+function setBtnLoading(id, loading) {
+    const b = document.getElementById(id);
+    b.disabled = loading;
+    if (loading) { b.dataset.orig = b.innerHTML; b.innerHTML = '<span class="spinner"></span> Aguarde...'; }
+    else          { b.innerHTML = b.dataset.orig || ''; }
+}
+
+function toggleSenhaLdap() {
+    const inp = document.getElementById('l_senha');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ─── Testar conexão ────────────────────────────────────────
+async function testarConexao() {
+    setBtnLoading('btn-testar', true);
+    try {
+        const resp = await fetch('{{ url_for("admin.ldap_testar") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(vals()),
+        });
+        const data = await resp.json();
+        setBadge(data.ok, data.ok ? `Conectado — ${data.ctx || 'OK'}` : data.msg);
+        mostrarAlerta(data.msg, data.ok ? 'success' : 'danger');
+    } catch(e) {
+        setBadge(false, 'Erro de comunicação');
+        mostrarAlerta('Erro ao comunicar com o servidor.', 'danger');
+    }
+    setBtnLoading('btn-testar', false);
+}
+
+// ─── Buscar usuários ───────────────────────────────────────
+async function buscarUsuarios() {
+    setBtnLoading('btn-buscar', true);
+    document.getElementById('resultado-busca').style.display = 'none';
+    document.getElementById('import-opts').style.display = 'none';
+    _dadosUsuarios  = [];
+    _dadosFiltrados = [];
+    _selecionados.clear();
+
+    try {
+        const resp = await fetch('{{ url_for("admin.ldap_buscar") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(vals()),
+        });
+        const data = await resp.json();
+
+        if (!data.ok) {
+            setBadge(false, data.msg);
+            mostrarAlerta(data.msg, 'danger');
+            setBtnLoading('btn-buscar', false);
+            return;
+        }
+
+        if (data.aviso) mostrarAlerta(data.aviso, 'warning');
+
+        setBadge(true, `${data.total} usuário(s) encontrado(s)`);
+        _dadosUsuarios  = data.usuarios;
+        _dadosFiltrados = data.usuarios;
+        _paginaAtual = 0;
+
+        document.getElementById('total-encontrados').textContent = data.total;
+        renderizarPagina();
+        renderizarPaginacao();
+        atualizarContador();
+        document.getElementById('resultado-busca').style.display = 'block';
+        document.getElementById('import-opts').style.display = 'flex';
+
+    } catch(e) {
+        mostrarAlerta('Erro ao buscar usuários.', 'danger');
+    }
+    setBtnLoading('btn-buscar', false);
+}
+
+// ─── Renderizar página atual da tabela ─────────────────────
+function renderizarPagina() {
+    const tbody = document.getElementById('tbody-usuarios');
+    tbody.innerHTML = '';
+
+    const inicio = _paginaAtual * POR_PAGINA;
+    const slice  = _dadosFiltrados.slice(inicio, inicio + POR_PAGINA);
+
+    slice.forEach(u => {
+        const tr = document.createElement('tr');
+        tr.className = u.existe ? 'row-existente' : '';
+
+        const checked  = _selecionados.has(u.username);
+        const disabled = !u.ativo;
+        const uname    = escHtml(u.username);
+
+        tr.innerHTML = `
+            <td><input type="checkbox" class="chk-user" data-username="${uname}"
+                       ${checked  ? 'checked'  : ''}
+                       ${disabled ? `disabled title="Conta desabilitada no AD"` : ''}
+                       onchange="toggleSelecao('${uname}', this.checked)"></td>
+            <td><code class="code-sam">${uname}</code></td>
+            <td class="td-nome">${escHtml(u.nome)}</td>
+            <td class="td-dept">${escHtml(u.dept || '—')}</td>
+            <td class="td-cargo">${escHtml(u.cargo || '—')}</td>
+            <td class="td-email">${u.email ? `<a href="mailto:${escHtml(u.email)}">${escHtml(u.email)}</a>` : '—'}</td>
+            <td>${u.ativo
+                ? '<span class="badge badge-success">Ativo</span>'
+                : '<span class="badge badge-danger">Desabilitado</span>'}</td>
+            <td>${u.existe
+                ? '<span class="badge badge-warning" title="Já existe — será atualizado">Existente</span>'
+                : '<span class="badge badge-info">Novo</span>'}</td>`;
+        tbody.appendChild(tr);
+    });
+
+    // Sincroniza checkbox header
+    const totalAtivos = _dadosFiltrados.filter(u => u.ativo).length;
+    const selAtivos   = _dadosFiltrados.filter(u => u.ativo && _selecionados.has(u.username)).length;
+    const chkAll = document.getElementById('chk-all');
+    chkAll.checked       = totalAtivos > 0 && selAtivos === totalAtivos;
+    chkAll.indeterminate = selAtivos > 0 && selAtivos < totalAtivos;
+}
+
+// ─── Paginação ─────────────────────────────────────────────
+function renderizarPaginacao() {
+    const total    = _dadosFiltrados.length;
+    const npaginas = Math.ceil(total / POR_PAGINA);
+    const ctrl     = document.getElementById('paginacao-controles');
+    const btns     = document.getElementById('paginacao-btns');
+    const info     = document.getElementById('info-pagina');
+
+    if (npaginas <= 1) {
+        ctrl.style.display = 'none';
+        return;
+    }
+
+    const inicio = _paginaAtual * POR_PAGINA + 1;
+    const fim    = Math.min((_paginaAtual + 1) * POR_PAGINA, total);
+    info.textContent = `Exibindo ${inicio}–${fim} de ${total} usuário(s)`;
+
+    btns.innerHTML = '';
+    const addBtn = (label, page, active, dis) => {
+        const b = document.createElement('button');
+        b.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-outline'}`;
+        b.textContent = label;
+        b.disabled = dis;
+        if (!dis) b.onclick = () => irParaPagina(page);
+        btns.appendChild(b);
+    };
+
+    addBtn('‹', _paginaAtual - 1, false, _paginaAtual === 0);
+    const bloco = 5;
+    const start = Math.max(0, _paginaAtual - Math.floor(bloco / 2));
+    const end   = Math.min(npaginas - 1, start + bloco - 1);
+    for (let i = start; i <= end; i++) addBtn(i + 1, i, i === _paginaAtual, false);
+    addBtn('›', _paginaAtual + 1, false, _paginaAtual >= npaginas - 1);
+
+    ctrl.style.display = 'flex';
+}
+
+function irParaPagina(p) {
+    _paginaAtual = p;
+    renderizarPagina();
+    renderizarPaginacao();
+    document.getElementById('tabela-usuarios').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ─── Seleção ───────────────────────────────────────────────
+function toggleSelecao(username, checked) {
+    if (checked) _selecionados.add(username);
+    else         _selecionados.delete(username);
+    atualizarContador();
+    const totalAtivos = _dadosFiltrados.filter(u => u.ativo).length;
+    const selAtivos   = _dadosFiltrados.filter(u => u.ativo && _selecionados.has(u.username)).length;
+    const chkAll = document.getElementById('chk-all');
+    chkAll.checked       = totalAtivos > 0 && selAtivos === totalAtivos;
+    chkAll.indeterminate = selAtivos > 0 && selAtivos < totalAtivos;
+}
+
+function selecionarTodos(val) {
+    _dadosFiltrados.forEach(u => {
+        if (u.ativo) {
+            if (val) _selecionados.add(u.username);
+            else     _selecionados.delete(u.username);
+        }
+    });
+    renderizarPagina();
+    atualizarContador();
+}
+
+function selecionarNovos() {
+    _dadosFiltrados.forEach(u => {
+        if (u.ativo && !u.existe) _selecionados.add(u.username);
+        else                      _selecionados.delete(u.username);
+    });
+    renderizarPagina();
+    atualizarContador();
+}
+
+function atualizarContador() {
+    const cnt   = _selecionados.size;
+    const total = _dadosUsuarios.length;
+    document.getElementById('cnt-sel').textContent = cnt;
+    document.getElementById('btn-importar').disabled = cnt === 0;
+    document.getElementById('info-selecao').textContent =
+        cnt === 0
+            ? `Nenhum selecionado — ${total} usuário(s) encontrado(s)`
+            : `${cnt} selecionado(s) de ${total} encontrado(s)`;
+}
+
+// ─── Filtro rápido ─────────────────────────────────────────
+function filtrarRapido(q) {
+    q = q.toLowerCase().trim();
+    _dadosFiltrados = q
+        ? _dadosUsuarios.filter(u =>
+            u.nome.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))
+        : _dadosUsuarios;
+    _paginaAtual = 0;
+    renderizarPagina();
+    renderizarPaginacao();
+}
+
+// ─── Importar ──────────────────────────────────────────────
+async function importarSelecionados() {
+    if (!_selecionados.size) return;
+
+    if (!confirm(`Confirma a importação de ${_selecionados.size} usuário(s)?`)) return;
+
+    const selecionados = _dadosUsuarios.filter(u => _selecionados.has(u.username));
+
+    const cardProg = document.getElementById('card-progresso');
+    const progBar  = document.getElementById('prog-bar');
+    const progPct  = document.getElementById('prog-pct');
+    const progLbl  = document.getElementById('prog-label');
+    cardProg.style.display = 'block';
+    cardProg.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    let pct = 0;
+    const timer = setInterval(() => {
+        if (pct < 88) { pct += 3; progBar.style.width = pct + '%'; progPct.textContent = pct + '%'; }
+    }, 200);
+
+    try {
+        const resp = await fetch('{{ url_for("admin.ldap_importar") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                usuarios:      selecionados,
+                perfil_padrao: document.getElementById('l_perfil').value,
+                unidade_saude: document.getElementById('l_unidade').value.trim(),
+            }),
+        });
+        const data = await resp.json();
+        clearInterval(timer);
+        progBar.style.width = '100%'; progPct.textContent = '100%';
+
+        if (data.ok) {
+            progLbl.innerHTML = `✓ ${data.msg}`;
+            progBar.style.background = '#27ae60';
+            mostrarAlerta(`✓ ${data.criados} criado(s), ${data.atualizados} atualizado(s).`, 'success');
+            setTimeout(() => buscarUsuarios(), 1800);
+        } else {
+            progLbl.textContent = '✗ ' + data.msg;
+            progBar.style.background = '#e74c3c';
+            mostrarAlerta(data.msg, 'danger');
+        }
+    } catch(e) {
+        clearInterval(timer);
+        mostrarAlerta('Erro ao importar.', 'danger');
+    }
+}
+</script>
+
+<style>
+.ldap-form-grid {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+}
+.ldap-form-grid .form-group.lg { flex: 3; min-width: 220px; }
+.ldap-form-grid .form-group.sm { flex: 1; min-width: 100px; }
+.ldap-btn-row {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    flex-wrap: wrap;
+}
+.ldap-import-opts {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+.form-hint-inline { font-size:.78rem; color:var(--muted); font-weight:400; }
+.badge-conexao {
+    padding: .3rem .9rem;
+    border-radius: 99px;
+    font-size: .82rem;
+    font-weight: 700;
+}
+.badge-conexao.hidden   { display: none; }
+.badge-conexao.badge-ok  { background: #d4edda; color: #155724; }
+.badge-conexao.badge-erro{ background: #f8d7da; color: #721c24; }
+.info-box { padding: .9rem 1.1rem; border-radius: var(--radius); font-size: .9rem; }
+.info-box-blue { background: #ebf5fb; border-left: 4px solid var(--primary-lt); color: #154360; }
+.table-ldap thead th {
+    background: #2c3e50;
+    color: #ecf0f1;
+    border-bottom: none;
+    font-size: .82rem;
+    padding: .7rem .9rem;
+    white-space: nowrap;
+}
+.table-ldap td { font-size: .85rem; padding: .55rem .9rem; }
+.row-existente td { background: #fffde7; }
+.table-ldap tbody tr:hover td { background: #eaf4ff; }
+.td-nome  { font-weight: 600; }
+.td-dept  { color: var(--text-light); font-size:.8rem; }
+.td-cargo { color: var(--text-light); font-size:.8rem; }
+.td-email { font-size: .8rem; }
+.code-sam {
+    background: #f0f4f8;
+    padding: .15rem .45rem;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: .85rem;
+    color: #1a5276;
+}
+.card-footer-custom {
+    padding: .6rem 1.25rem;
+    background: #f8f9fa;
+    border-top: 1px solid var(--border);
+    font-size: .85rem;
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+}
+#paginacao-controles { align-items: center; gap: .5rem; flex-wrap: wrap; }
+#paginacao-btns { display: flex; gap: .35rem; flex-wrap: wrap; }
+.spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.progresso-wrap { display: flex; align-items: center; gap: 1rem; }
+.progresso-label { font-weight:600; min-width:160px; }
+.progresso-bar-track {
+    flex: 1;
+    height: 22px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+}
+.progresso-bar-fill {
+    height: 100%;
+    background: var(--primary-lt);
+    border-radius: 99px;
+    transition: width .2s ease;
+}
+.progresso-pct { min-width:40px; font-weight:700; text-align:right; }
+@media (max-width: 700px) {
+    .ldap-form-grid { flex-direction: column; }
+    .ldap-import-opts { flex-direction: column; }
+    .ldap-btn-row .btn { width: 100%; justify-content: center; }
+}
+</style>
+{% endblock %}

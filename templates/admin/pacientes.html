@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Pacientes{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Pacientes</h2>
+</div>
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="GET" class="filter-form">
+            <input type="text" name="q" value="{{ q }}" placeholder="Buscar por nome ou CPF..." class="form-control" style="max-width:360px">
+            <button type="submit" class="btn btn-sm btn-primary">Buscar</button>
+            {% if q %}<a href="{{ url_for('admin.pacientes') }}" class="btn btn-sm btn-outline">Limpar</a>{% endif %}
+        </form>
+    </div>
+</div>
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th><th>Nome</th><th>Idade</th><th>Telefone</th><th>Unidade</th><th>Formulários</th><th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for p in paginacao.items %}
+                <tr>
+                    <td>{{ p.id }}</td>
+                    <td>{{ p.nome }}</td>
+                    <td>{{ p.idade or '—' }}</td>
+                    <td>{{ p.telefone or '—' }}</td>
+                    <td>{{ p.unidade_saude or '—' }}</td>
+                    <td>{{ p.formularios_hanseniase.count() }}</td>
+                    <td><a href="{{ url_for('admin.detalhe_paciente', pid=p.id) }}" class="btn btn-xs btn-info">Detalhe</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted">Nenhum paciente encontrado.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% if paginacao.pages > 1 %}
+<div class="pagination">
+    {% if paginacao.has_prev %}
+    <a href="{{ url_for('admin.pacientes', page=paginacao.prev_num, q=q) }}" class="btn btn-sm btn-outline">&laquo; Anterior</a>
+    {% endif %}
+    <span class="pag-info">{{ paginacao.page }}/{{ paginacao.pages }}</span>
+    {% if paginacao.has_next %}
+    <a href="{{ url_for('admin.pacientes', page=paginacao.next_num, q=q) }}" class="btn btn-sm btn-outline">Próxima &raquo;</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

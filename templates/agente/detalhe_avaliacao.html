@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Avaliação — {{ aval.doenca | upper }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2 class="page-title">Avaliação — {{ aval.plano.titulo if aval.plano else aval.doenca | upper }}</h2>
+    <a href="{{ url_for('agente.meus_formularios') }}" class="btn btn-outline">← Voltar</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header card-header-blue">
+        <h3 class="card-title">&#128100; Paciente</h3>
+    </div>
+    <div class="card-body">
+        <div class="form-row">
+            <div class="form-group col-flex-2"><label class="form-label">Nome</label>
+                <p class="form-static">{{ aval.paciente.nome }}</p></div>
+            <div class="form-group col-flex-1"><label class="form-label">Idade</label>
+                <p class="form-static">{{ aval.paciente.idade or '—' }}</p></div>
+            <div class="form-group col-flex-1"><label class="form-label">Telefone</label>
+                <p class="form-static">{{ aval.paciente.telefone or '—' }}</p></div>
+        </div>
+        <div class="form-row">
+            <div class="form-group col-flex-3"><label class="form-label">Endereço</label>
+                <p class="form-static">{{ aval.paciente.endereco or '—' }}</p></div>
+            <div class="form-group col-flex-1"><label class="form-label">CEP</label>
+                <p class="form-static">{{ aval.paciente.cep or '—' }}</p></div>
+        </div>
+        <div class="form-row">
+            <div class="form-group col-flex-2"><label class="form-label">Unidade de Saúde</label>
+                <p class="form-static">{{ aval.unidade_saude_form or '—' }}</p></div>
+            <div class="form-group col-flex-1"><label class="form-label">Município</label>
+                <p class="form-static">{{ aval.cidade or '—' }}</p></div>
+            <div class="form-group col-flex-1"><label class="form-label">Preenchido em</label>
+                <p class="form-static">{{ aval.data_preenchimento.strftime('%d/%m/%Y %H:%M') }}</p></div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header card-header-blue">
+        <h3 class="card-title">&#128203; Respostas</h3>
+    </div>
+    <div class="card-body p-0">
+        {% if perguntas %}
+        <div class="questao-list">
+            {% for p in perguntas %}
+            {% set val = respostas.get(p.campo) %}
+            <div class="questao-item">
+                <span class="questao-num">{{ loop.index }}</span>
+                <span class="questao-texto">{{ p.label }}</span>
+                <span class="questao-check">
+                    {% if p.tipo == 'boolean' %}
+                        {% if val %}
+                        <span class="checkbox-visual checked">&#10003;</span>
+                        {% else %}
+                        <span class="checkbox-visual">&#10007;</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="form-static">{{ val if val is not none else '—' }}</span>
+                    {% endif %}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted p-3">Perguntas não disponíveis.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body" style="display:flex; gap:2rem; align-items:center; flex-wrap:wrap;">
+        <div>
+            <span class="form-label">Positivos</span>
+            <p class="stat-value" style="margin:0;">
+                {{ aval.total_positivos }}/{{ perguntas | selectattr('tipo','equalto','boolean') | list | length }}
+            </p>
+        </div>
+        <div>
+            <span class="form-label">Nível de Suspeição</span>
+            <p style="margin:0;">
+                <span class="badge suspeicao-{{ aval.nivel_suspeicao }}" style="font-size:1rem;">
+                    {{ aval.nivel_suspeicao | upper if aval.nivel_suspeicao else '—' }}
+                </span>
+            </p>
+        </div>
+        <div>
+            <span class="form-label">Sincronizado</span>
+            <p style="margin:0;">
+                {% if aval.sincronizado %}
+                <span class="badge status-sincronizado">Sim</span>
+                {% else %}
+                <span class="badge status-pendente">Pendente</span>
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</div>
+
+{% if aval.observacoes %}
+<div class="card mb-3">
+    <div class="card-header"><h3 class="card-title">Observações</h3></div>
+    <div class="card-body"><p>{{ aval.observacoes }}</p></div>
+</div>
+{% endif %}
+{% endblock %}
