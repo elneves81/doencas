@@ -13,11 +13,13 @@
         <div class="stat-value">{{ total_pacientes }}</div>
         <div class="stat-label">Pacientes cadastrados</div>
     </a>
+    {% if not current_user.is_coordenador() %}
     <a href="{{ url_for('admin.agentes') }}" class="stat-card stat-info stat-card-link">
         <div class="stat-icon">&#128101;</div>
         <div class="stat-value">{{ total_agentes }}</div>
         <div class="stat-label">Agentes ativos</div>
     </a>
+    {% endif %}
     <a href="{{ url_for('admin.formularios') }}" class="stat-card stat-success stat-card-link">
         <div class="stat-icon">&#128203;</div>
         <div class="stat-value">{{ total_formularios }}</div>
@@ -95,9 +97,11 @@
             <a href="{{ url_for('admin.formularios', suspeicao='alto') }}" class="btn btn-danger">
                 Alta suspeição ({{ altos }})
             </a>
+            {% if not current_user.is_coordenador() %}
             <a href="{{ url_for('admin.novo_agente') }}" class="btn btn-success">
                 Cadastrar agente
             </a>
+            {% endif %}
             <a href="{{ url_for('admin.relatorios') }}" class="btn btn-info">
                 Relatórios
             </a>

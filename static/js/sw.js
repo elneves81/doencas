@@ -8,7 +8,7 @@
  * - Offline fallback: /offline quando página não está em cache
  */
 
-const CACHE_NAME     = 'sivd-v7';
+const CACHE_NAME     = 'sivd-v10';
 const OFFLINE_URL    = '/offline';
 
 // Só assets que funcionam SEM autenticação
@@ -67,18 +67,20 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    // Assets estáticos: cache-first
+    // Assets estáticos: cache-first (ignoreSearch para URLs com ?v=xxxx)
     if (url.pathname.startsWith('/static/') || url.pathname === '/sw.js') {
         event.respondWith(
-            caches.match(req).then(cached => {
+            caches.match(req, { ignoreSearch: true }).then(cached => {
                 if (cached) return cached;
                 return fetch(req).then(resp => {
                     if (resp.ok) {
                         const clone = resp.clone();
-                        caches.open(CACHE_NAME).then(c => c.put(req, clone));
+                        // Salva SEM query string para reutilizar em versões futuras
+                        const keyUrl = url.origin + url.pathname;
+                        caches.open(CACHE_NAME).then(c => c.put(keyUrl, clone));
                     }
                     return resp;
-                });
+                }).catch(() => new Response('', { status: 503 }));
             })
         );
         return;
@@ -96,9 +98,16 @@ self.addEventListener('fetch', event => {
                 return resp;
             })
             .catch(async () => {
-                // Sem rede: tenta o cache
-                const cached = await caches.match(req);
+                // Sem rede: tenta o cache (exato primeiro, depois ignoreSearch)
+                const cached = await caches.match(req) || await caches.match(req, { ignoreSearch: true });
                 if (cached) return cached;
+                // Para páginas do agente, tenta servir o formulário cacheado como fallback
+                if (url.pathname.startsWith('/agente/')) {
+                    const formFallback = await caches.match('/agente/hanseniase/novo');
+                    if (formFallback) return formFallback;
+                    const dashFallback = await caches.match('/agente/');
+                    if (dashFallback) return dashFallback;
+                }
                 // Nenhum cache: página offline
                 return caches.match(OFFLINE_URL);
             })

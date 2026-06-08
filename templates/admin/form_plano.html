@@ -72,7 +72,7 @@
 <style>
 .pergunta-row {
     display: grid;
-    grid-template-columns: 1fr 2fr auto auto;
+    grid-template-columns: 1fr 2fr 1.3fr auto;
     gap: .5rem;
     align-items: center;
     background: #f8f9fa;
@@ -106,7 +106,7 @@
     padding: .2rem .3rem;
     line-height: 1;
 }
-@media (max-width: 600px) {
+@media (max-width: 700px) {
     .pergunta-row { grid-template-columns: 1fr 1fr; }
 }
 </style>
@@ -115,13 +115,14 @@
 // Dados iniciais vindos do servidor (ao editar)
 const _perguntasIniciais = {{ (plano.perguntas_json if plano and plano.perguntas_json else '[]') | safe }};
 
-function adicionarPergunta(campo='', label='', tipo='boolean') {
+function adicionarPergunta(campo='', label='', tipo='boolean', opcoes=[]) {
     const lista = document.getElementById('perguntas-lista');
     const idx   = lista.children.length;
 
     const row = document.createElement('div');
     row.className = 'pergunta-row';
     row.draggable = true;
+    const opcoesTxt = Array.isArray(opcoes) ? opcoes.join(' | ') : '';
     row.innerHTML = `
         <input type="text"
                placeholder="campo (sem espaços)"
@@ -131,11 +132,17 @@ function adicionarPergunta(campo='', label='', tipo='boolean') {
         <input type="text"
                placeholder="Texto da pergunta exibido ao agente"
                value="${_esc(label)}">
-        <select title="Tipo de resposta">
+        <div style="display:flex; gap:.4rem; align-items:center;">
+        <select title="Tipo de resposta" style="max-width:130px;" onchange="_toggleOpcoes(this)">
             <option value="boolean" ${tipo==='boolean'?'selected':''}>Sim/Não</option>
             <option value="text"    ${tipo==='text'   ?'selected':''}>Texto</option>
             <option value="number"  ${tipo==='number' ?'selected':''}>Número</option>
+            <option value="select"  ${tipo==='select' ?'selected':''}>Seleção</option>
         </select>
+        <input type="text" placeholder="opção1 | opção2 | ..."
+               value="${_esc(opcoesTxt)}"
+               class="input-opcoes" style="${tipo==='select' ? '' : 'display:none;'}">
+        </div>
         <button type="button" class="btn-remover" title="Remover" onclick="this.closest('.pergunta-row').remove()">✕</button>
     `;
 
@@ -162,6 +169,14 @@ function _esc(s) {
     return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 }
 
+function _toggleOpcoes(selectEl) {
+    const row = selectEl.closest('.pergunta-row');
+    if (!row) return;
+    const inp = row.querySelector('.input-opcoes');
+    if (!inp) return;
+    inp.style.display = selectEl.value === 'select' ? '' : 'none';
+}
+
 // Serializa as linhas para JSON antes de submeter
 document.getElementById('form-plano').addEventListener('submit', function() {
     const rows = document.querySelectorAll('#perguntas-lista .pergunta-row');
@@ -172,7 +187,12 @@ document.getElementById('form-plano').addEventListener('submit', function() {
         const campo  = inputs[0].value.trim();
         const label  = inputs[1].value.trim();
         const tipo   = sel ? sel.value : 'boolean';
-        if (campo && label) perguntas.push({ campo, label, tipo });
+        const opcoesTxt = inputs[2] ? inputs[2].value.trim() : '';
+        const q = { campo, label, tipo };
+        if (tipo === 'select' && opcoesTxt) {
+            q.opcoes = opcoesTxt.split('|').map(v => v.trim()).filter(Boolean);
+        }
+        if (campo && label) perguntas.push(q);
     });
     document.getElementById('perguntas_json_hidden').value =
         perguntas.length ? JSON.stringify(perguntas, null, 2) : '';
@@ -181,7 +201,7 @@ document.getElementById('form-plano').addEventListener('submit', function() {
 // Carrega perguntas existentes ao editar
 document.addEventListener('DOMContentLoaded', () => {
     if (Array.isArray(_perguntasIniciais)) {
-        _perguntasIniciais.forEach(p => adicionarPergunta(p.campo || '', p.label || '', p.tipo || 'boolean'));
+        _perguntasIniciais.forEach(p => adicionarPergunta(p.campo || '', p.label || '', p.tipo || 'boolean', p.opcoes || []));
     }
     if (document.querySelectorAll('#perguntas-lista .pergunta-row').length === 0) {
         adicionarPergunta(); // começa com uma linha em branco

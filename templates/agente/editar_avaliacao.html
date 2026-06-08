@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Editar Avaliação #{{ aval.id }}{% endblock %}
+{% set tema_idx = plano.id % 8 if plano else 0 %}
+{% block body_class %}form-page tema-{{ tema_idx }}{% endblock %}
+
+{% block content %}
+<div class="form-container tema-{{ tema_idx }}">
+
+    <div class="form-header-card">
+        <div class="form-header-logo">
+            <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="form-logo-brand">
+            <div>
+                <h1 class="form-main-title">Editar — {{ plano.titulo if plano else 'Avaliação' }}</h1>
+                <p class="form-subtitle">Avaliação #{{ aval.id }} — {{ aval.paciente.nome }}</p>
+            </div>
+        </div>
+    </div>
+
+    <form id="form-editar-aval" method="POST"
+          action="{{ url_for('agente.editar_avaliacao', aid=aval.id) }}" novalidate>
+
+        <!-- ===== PERGUNTAS DINÂMICAS ===== -->
+        {% set n_bool = perguntas | selectattr('tipo', 'equalto', 'boolean') | list | length %}
+        <div class="card mb-3">
+            <div class="card-header card-header-blue">
+                {% if n_bool > 0 and n_bool == perguntas | length %}
+                <h3 class="card-title">&#128203; Marque com X se houver presença de alteração abaixo</h3>
+                {% else %}
+                <h3 class="card-title">&#128203; {{ plano.descricao or 'Preencha os campos abaixo' }}</h3>
+                {% endif %}
+            </div>
+            <div class="card-body p-0">
+                {% if perguntas %}
+                <div class="questao-list">
+                    {% for p in perguntas %}
+                    {% set val = respostas.get(p.campo) %}
+                    {% if p.tipo == 'boolean' %}
+                    <label class="questao-item" for="q_{{ p.campo }}" data-campo="{{ p.campo }}">
+                        <span class="questao-num">{{ loop.index }}</span>
+                        <span class="questao-texto">{{ p.label }}</span>
+                        <span class="questao-check">
+                            <input type="checkbox" id="q_{{ p.campo }}" name="{{ p.campo }}"
+                                   class="questao-checkbox" onchange="atualizarContador()"
+                                   {% if val %}checked{% endif %}>
+                            <span class="checkbox-visual">&#10007;</span>
+                        </span>
+                    </label>
+                    {% else %}
+                    <div class="questao-item questao-item-input" data-campo="{{ p.campo }}">
+                        <span class="questao-num">{{ loop.index }}</span>
+                        <span class="questao-texto">{{ p.label }}</span>
+                        <span class="questao-check">
+                            {% if p.tipo == 'number' %}
+                            <input type="number" id="q_{{ p.campo }}" name="{{ p.campo }}"
+                                   class="form-control" style="max-width:110px;" step="any"
+                                   value="{{ val if val is not none else '' }}">
+                            {% elif p.tipo == 'select' %}
+                            <select id="q_{{ p.campo }}" name="{{ p.campo }}" class="form-control" style="max-width:280px;">
+                                <option value="">-- selecione --</option>
+                                {% for opt in p.opcoes or [] %}
+                                <option value="{{ opt }}" {% if val == opt %}selected{% endif %}>{{ opt }}</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}
+                            <input type="text" id="q_{{ p.campo }}" name="{{ p.campo }}"
+                                   class="form-control" style="max-width:220px;"
+                                   value="{{ val or '' }}">
+                            {% endif %}
+                        </span>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted p-3">Nenhuma pergunta cadastrada neste plano.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Contador de positivos -->
+        {% set codigo_doenca = (aval.doenca or '') | lower %}
+        {% if n_bool > 0 and not ('doacao' in codigo_doenca and 'sangue' in codigo_doenca) %}
+        <div class="card suspeicao-live mb-3" id="suspeicao-card">
+            <div class="card-body suspeicao-body">
+                <div class="suspeicao-info">
+                    <span class="suspeicao-label">Itens marcados:</span>
+                    <span class="suspeicao-value" id="contador-positivos">{{ aval.total_positivos }}</span>
+                    <span class="suspeicao-label">/ {{ n_bool }}</span>
+                </div>
+                <div class="suspeicao-nivel" id="suspeicao-nivel">
+                    <span class="badge badge-lg suspeicao-{{ aval.nivel_suspeicao }}">
+                        {{ aval.nivel_suspeicao | upper }}
+                    </span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if 'doacao' in codigo_doenca and 'sangue' in codigo_doenca %}
+        <div class="card mb-3">
+            <div class="card-body" style="font-size:.95rem;">
+                Esta triagem usa regras clinicas para classificar: <strong>APTO</strong>, <strong>INAPTO TEMPORARIO</strong> ou <strong>INAPTO DEFINITIVO</strong>.
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Unidade de Saúde -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Unidade de Saúde</h3>
+            </div>
+            <div class="card-body">
+                {% if current_user.unidade_saude %}
+                <input type="text" class="form-control" value="{{ current_user.unidade_saude }}"
+                       readonly style="background:#f5f5f5;color:#555;">
+                <input type="hidden" name="unidade_saude_form" value="{{ current_user.unidade_saude }}">
+                {% else %}
+                <select name="unidade_saude_form" class="form-control">
+                    <option value="">-- Selecione a unidade --</option>
+                    {% for u in unidades %}
+                    <option value="{{ u.nome }}"
+                        {% if u.nome == aval.unidade_saude_form %}selected{% endif %}>
+                        {{ u.nome }}
+                    </option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Observações -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Observações do agente</h3>
+            </div>
+            <div class="card-body">
+                <textarea name="observacoes" class="form-control" rows="3"
+                          placeholder="Informações adicionais, contexto clínico...">{{ aval.observacoes or '' }}</textarea>
+            </div>
+        </div>
+
+        <div class="form-actions-sticky">
+            <button type="submit" class="btn btn-primary btn-xl">
+                &#128190; Salvar correções
+            </button>
+            <a href="{{ url_for('agente.detalhe_avaliacao', aid=aval.id) }}"
+               class="btn btn-outline">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+<script>
+const _N_BOOL = {{ n_bool }};
+
+function atualizarContador() {
+    if (_N_BOOL === 0) return;
+    const n = document.querySelectorAll('#form-editar-aval input[type=checkbox]:checked').length;
+    const ratio = n / _N_BOOL;
+    const el = document.getElementById('contador-positivos');
+    if (el) el.textContent = n;
+
+    let nivel = 'nenhum', texto = 'NENHUMA SUSPEIÇÃO';
+    if (ratio > 0.60)      { nivel = 'alto';  texto = 'SUSPEIÇÃO ALTA'; }
+    else if (ratio > 0.30) { nivel = 'medio'; texto = 'SUSPEIÇÃO MÉDIA'; }
+    else if (ratio > 0)    { nivel = 'baixo'; texto = 'SUSPEIÇÃO BAIXA'; }
+
+    const nivelDiv = document.getElementById('suspeicao-nivel');
+    if (nivelDiv) nivelDiv.innerHTML =
+        `<span class="badge badge-lg suspeicao-${nivel}">${texto}</span>`;
+}
+
+function _toggleCampoCondicional(condicaoCampo, alvoCampo) {
+    const cond = document.getElementById(`q_${condicaoCampo}`);
+    const alvo = document.querySelector(`[data-campo="${alvoCampo}"]`);
+    if (!alvo) return;
+    const mostrar = !!(cond && cond.checked);
+    alvo.style.display = mostrar ? '' : 'none';
+    const input = alvo.querySelector('input, select, textarea');
+    if (!mostrar && input) input.value = '';
+}
+
+function _aplicarCondicionaisTriagem() {
+    _toggleCampoCondicional('tomou_vacina_30_dias', 'tipo_vacina_30_dias');
+    _toggleCampoCondicional('ferritina_alterada', 'ferritina_tipo');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    atualizarContador();
+    _aplicarCondicionaisTriagem();
+    document.querySelectorAll('#form-editar-aval input[type=checkbox][id^=q_]').forEach(cb => {
+        cb.addEventListener('change', _aplicarCondicionaisTriagem);
+    });
+});
+</script>
+{% endblock %}

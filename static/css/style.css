@@ -226,9 +226,10 @@ img { max-width: 100%; }
     font-weight: 700;
     letter-spacing: .5px;
 }
-.badge-perfil.superadmin { background: #8e44ad; color: #fff; }
-.badge-perfil.admin  { background: #f39c12; color: #fff; }
-.badge-perfil.agente { background: #27ae60; color: #fff; }
+.badge-perfil.superadmin   { background: #8e44ad; color: #fff; }
+.badge-perfil.admin        { background: #f39c12; color: #fff; }
+.badge-perfil.coordenador  { background: #2980b9; color: #fff; }
+.badge-perfil.agente       { background: #27ae60; color: #fff; }
 
 /* ─── Main content ──────────────────────────────────────────── */
 .main-content {
@@ -650,6 +651,25 @@ a.stat-card-link:active { transform: translateY(-1px); }
 .online-badge  { background: rgba(255,255,255,.2); color: #fff; padding: .3rem .8rem; border-radius: 99px; font-size: .8rem; font-weight: 700; }
 .offline-badge { background: #e74c3c; color: #fff; padding: .3rem .8rem; border-radius: 99px; font-size: .8rem; font-weight: 700; }
 
+/* Modal offline campo */
+.offline-campo-card { text-align: center; max-width: 380px; }
+.offline-campo-card h3 { font-size: 1.2rem; margin: .5rem 0; color: #c0392b; }
+.offline-campo-card p { font-size: .92rem; color: #555; margin-bottom: 1rem; }
+
+/* Card de status offline no dashboard */
+.offline-status-card { border-left: 4px solid #bdc3c7; transition: border-color .3s; }
+.offline-status-card.offline-card-ok      { border-left-color: #27ae60; }
+.offline-status-card.offline-card-no      { border-left-color: #e74c3c; }
+.offline-status-card.offline-card-loading { border-left-color: #f39c12; }
+.offline-status-body { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; padding:.75rem 1.25rem; }
+.offline-status-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:.3rem; }
+.offline-status-title { font-weight:700; font-size:.88rem; color: var(--text-muted, #666); }
+.offline-status-badge { font-size:.85rem; font-weight:600; }
+.offline-status-ok      { color: #27ae60; }
+.offline-status-no      { color: #e74c3c; }
+.offline-status-warn    { color: #e67e22; }
+.offline-status-loading { color: #2980b9; }
+
 /* Questão list */
 .questao-list { display: flex; flex-direction: column; }
 .questao-item {
@@ -698,6 +718,17 @@ a.stat-card-link:active { transform: translateY(-1px); }
     flex-shrink: 0;
 }
 .questao-checkbox:checked + .checkbox-visual {
+    background: var(--danger-lt);
+    border-color: var(--danger-lt);
+    color: #fff;
+    box-shadow: 0 0 0 3px rgba(231,76,60,.2);
+}
+
+/* Exibicao de respostas em tela de detalhe (somente leitura) */
+.checkbox-visual-ro {
+    color: #8b99ab;
+}
+.checkbox-visual-ro.checked {
     background: var(--danger-lt);
     border-color: var(--danger-lt);
     color: #fff;

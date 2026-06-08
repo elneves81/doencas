@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Editar Questionário #{{ form.id }}{% endblock %}
+{% block body_class %}form-page{% endblock %}
+
+{% block content %}
+<div class="form-container">
+
+    <div class="form-header-card">
+        <div class="form-header-logo">
+            <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="form-logo-brand">
+            <div>
+                <h1 class="form-main-title">Editar Questionário de Hanseníase</h1>
+                <p class="form-subtitle">Formulário #{{ form.id }} — {{ form.paciente.nome }}</p>
+            </div>
+        </div>
+    </div>
+
+    <form id="form-editar-hans" method="POST"
+          action="{{ url_for('agente.editar_hanseniase', fid=form.id) }}" novalidate>
+
+        <!-- ===== QUESTIONÁRIO ===== -->
+        <div class="card mb-3">
+            <div class="card-header card-header-blue">
+                <h3 class="card-title">&#128203; Marque com X se houver presença de alteração abaixo</h3>
+            </div>
+            <div class="card-body p-0">
+                <div class="questao-list">
+
+                    {% set questoes = [
+                        ("dormencia_maos_pes",        "1",  "Sente dormência nas mãos ou nos pés?",               form.dormencia_maos_pes),
+                        ("formigamentos",              "2",  "Formigamentos?",                                      form.formigamentos),
+                        ("areas_adormecidas_pele",     "3",  "Áreas adormecidas na pele?",                          form.areas_adormecidas_pele),
+                        ("caimbras",                   "4",  "Câimbras?",                                           form.caimbras),
+                        ("sensacao_picadas",           "5",  "Sensação de picadas, agulhadas?",                     form.sensacao_picadas),
+                        ("manchas_pele",               "6",  "Manchas na pele? (Não considerar as de nascença)",    form.manchas_pele),
+                        ("dor_nervos",                 "7",  "Dor nos Nervos?",                                     form.dor_nervos),
+                        ("carocos_corpo",              "8",  "Caroços no corpo?",                                   form.carocos_corpo),
+                        ("inchaco_maos_pes",           "9",  "Inchaço nas mãos e nos pés?",                         form.inchaço_maos_pes),
+                        ("inchaco_resto",              "10", "Inchaço no resto?",                                   form.inchaco_resto),
+                        ("fraqueza_maos",              "11", "Fraqueza nas mãos?",                                  form.fraqueza_maos),
+                        ("fraqueza_pes",               "12", "Fraqueza nos pés?",                                   form.fraqueza_pes),
+                        ("perda_cilios_sobrancelhas",  "13", "Perda dos cílios e/ou das sobrancelhas?",             form.perda_cilios_sobrancelhas),
+                        ("historico_familiar",         "14", "Há história de hanseníase na família?",              form.historico_familiar),
+                    ] %}
+
+                    {% for campo, num, texto, val in questoes %}
+                    <label class="questao-item" for="q_{{ campo }}">
+                        <span class="questao-num">{{ num }}</span>
+                        <span class="questao-texto">{{ texto }}</span>
+                        <span class="questao-check">
+                            <input type="checkbox" id="q_{{ campo }}" name="{{ campo }}"
+                                   class="questao-checkbox" onchange="atualizarContador()"
+                                   {% if val %}checked{% endif %}>
+                            <span class="checkbox-visual">&#10007;</span>
+                        </span>
+                    </label>
+                    {% endfor %}
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Contador ao vivo -->
+        <div class="card suspeicao-live mb-3" id="suspeicao-card">
+            <div class="card-body suspeicao-body">
+                <div class="suspeicao-info">
+                    <span class="suspeicao-label">Pontuação atual:</span>
+                    <span class="suspeicao-value" id="contador-valor">{{ form.total_positivos }}</span>
+                    <span class="suspeicao-label">/ 15</span>
+                </div>
+                <div class="suspeicao-nivel" id="suspeicao-nivel">
+                    <span class="badge badge-lg suspeicao-{{ form.nivel_suspeicao }}">
+                        {{ form.nivel_suspeicao | upper }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Unidade de Saúde -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Unidade de Saúde</h3>
+            </div>
+            <div class="card-body">
+                {% if current_user.unidade_saude %}
+                <input type="text" class="form-control" value="{{ current_user.unidade_saude }}"
+                       readonly style="background:#f5f5f5;color:#555;">
+                <input type="hidden" name="unidade_saude_form" value="{{ current_user.unidade_saude }}">
+                {% else %}
+                <select name="unidade_saude_form" class="form-control">
+                    <option value="">-- Selecione a unidade --</option>
+                    {% for u in unidades %}
+                    <option value="{{ u.nome }}"
+                        {% if u.nome == form.unidade_saude_form %}selected{% endif %}>
+                        {{ u.nome }}
+                    </option>
+                    {% endfor %}
+                </select>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Observações -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Observações do agente</h3>
+            </div>
+            <div class="card-body">
+                <textarea name="observacoes" class="form-control" rows="3"
+                          placeholder="Informações adicionais, contexto clínico...">{{ form.observacoes or '' }}</textarea>
+            </div>
+        </div>
+
+        <div class="form-actions-sticky">
+            <button type="submit" class="btn btn-primary btn-xl">
+                &#128190; Salvar correções
+            </button>
+            <a href="{{ url_for('agente.detalhe_hanseniase', fid=form.id) }}"
+               class="btn btn-outline">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+<script>
+function atualizarContador() {
+    let total = 0;
+    document.querySelectorAll('.questao-checkbox:checked').forEach(cb => {
+        total += (cb.name === 'historico_familiar') ? 2 : 1;
+    });
+    document.getElementById('contador-valor').textContent = total;
+
+    let nivel = 'nenhum', label = 'NENHUMA SUSPEIÇÃO', cls = 'suspeicao-nenhum';
+    if (total >= 1 && total <= 3)  { nivel = 'baixo'; label = 'SUSPEIÇÃO BAIXA'; cls = 'suspeicao-baixo'; }
+    if (total >= 4 && total <= 7)  { nivel = 'medio'; label = 'SUSPEIÇÃO MÉDIA'; cls = 'suspeicao-medio'; }
+    if (total >= 8)                 { nivel = 'alto';  label = 'SUSPEIÇÃO ALTA';  cls = 'suspeicao-alto';  }
+
+    document.getElementById('suspeicao-nivel').innerHTML =
+        `<span class="badge badge-lg ${cls}">${label}</span>`;
+    document.getElementById('suspeicao-card').className =
+        `card suspeicao-live mb-3 suspeicao-card-${nivel}`;
+}
+// Inicializa o contador com os valores já marcados
+atualizarContador();
+</script>
+{% endblock %}

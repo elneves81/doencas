@@ -32,7 +32,16 @@
                     <td>{{ p.telefone or '—' }}</td>
                     <td>{{ p.unidade_saude or '—' }}</td>
                     <td>{{ p.formularios_hanseniase.count() }}</td>
-                    <td><a href="{{ url_for('admin.detalhe_paciente', pid=p.id) }}" class="btn btn-xs btn-info">Detalhe</a></td>
+                    <td style="white-space:nowrap;">
+                        <a href="{{ url_for('admin.detalhe_paciente', pid=p.id) }}" class="btn btn-xs btn-info">Detalhe</a>
+                        {% if current_user.is_superadmin() %}
+                        <form method="POST" style="display:inline;"
+                              action="{{ url_for('admin.excluir_paciente', pid=p.id) }}"
+                              onsubmit="return confirm('Excluir {{ p.nome }} e TODOS os seus formulários?\nEsta ação não pode ser desfeita.')">
+                            <button type="submit" class="btn btn-xs btn-danger" title="Excluir paciente">&#128465;</button>
+                        </form>
+                        {% endif %}
+                    </td>
                 </tr>
                 {% else %}
                 <tr><td colspan="7" class="text-center text-muted">Nenhum paciente encontrado.</td></tr>

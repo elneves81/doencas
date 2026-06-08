@@ -4,7 +4,11 @@
 {% block content %}
 <div class="page-header">
     <h2 class="page-title">Avaliação — {{ aval.plano.titulo if aval.plano else aval.doenca | upper }}</h2>
-    <a href="{{ url_for('agente.meus_formularios') }}" class="btn btn-outline">← Voltar</a>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">        <a href="{{ url_for('agente.editar_avaliacao', aid=aval.id) }}"
+           class="btn btn-outline">&#9998; Editar respostas</a>        <a href="{{ url_for('agente.editar_paciente', pid=aval.paciente.id) }}"
+           class="btn btn-outline">&#9998; Editar dados do paciente</a>
+        <a href="{{ url_for('agente.meus_formularios') }}" class="btn btn-outline">← Voltar</a>
+    </div>
 </div>
 
 <div class="card mb-3">
@@ -52,9 +56,11 @@
                 <span class="questao-check">
                     {% if p.tipo == 'boolean' %}
                         {% if val %}
-                        <span class="checkbox-visual checked">&#10003;</span>
+                        <span class="checkbox-visual checkbox-visual-ro checked" style="background:#e74c3c;border-color:#e74c3c;color:#fff;box-shadow:0 0 0 3px rgba(231,76,60,.2);">&#10003;</span>
+                        <span class="questao-resposta" style="margin-left:.45rem;">Sim</span>
                         {% else %}
-                        <span class="checkbox-visual">&#10007;</span>
+                        <span class="checkbox-visual checkbox-visual-ro" style="color:#8b99ab;">&#10007;</span>
+                        <span class="questao-resposta" style="margin-left:.45rem;color:#8b99ab;">Não</span>
                         {% endif %}
                     {% else %}
                         <span class="form-static">{{ val if val is not none else '—' }}</span>
@@ -71,6 +77,14 @@
 
 <div class="card mb-3">
     <div class="card-body" style="display:flex; gap:2rem; align-items:center; flex-wrap:wrap;">
+        {% if triagem_doacao %}
+        <div>
+            <span class="form-label">Classificação</span>
+            <p style="margin:0;">
+                <span class="badge suspeicao-{{ triagem_doacao.nivel_suspeicao }}" style="font-size:1rem;">{{ status_doacao }}</span>
+            </p>
+        </div>
+        {% else %}
         <div>
             <span class="form-label">Positivos</span>
             <p class="stat-value" style="margin:0;">
@@ -85,6 +99,7 @@
                 </span>
             </p>
         </div>
+        {% endif %}
         <div>
             <span class="form-label">Sincronizado</span>
             <p style="margin:0;">
@@ -97,6 +112,52 @@
         </div>
     </div>
 </div>
+
+{% if triagem_doacao %}
+<div class="card mb-3">
+    <div class="card-header card-header-blue"><h3 class="card-title">Triagem de Doação de Sangue</h3></div>
+    <div class="card-body">
+        <p style="margin-top:0;"><strong>Resultado:</strong> {{ status_doacao }}</p>
+
+        {% if triagem_doacao.motivos_definitivos %}
+        <p class="form-label" style="margin:.5rem 0 .3rem 0;">Motivos de inaptidão definitiva</p>
+        <ul style="margin:0 0 .8rem 1rem;">
+            {% for m in triagem_doacao.motivos_definitivos %}
+            <li>{{ m }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if triagem_doacao.motivos_temporarios %}
+        <p class="form-label" style="margin:.5rem 0 .3rem 0;">Motivos de inaptidão temporária</p>
+        <ul style="margin:0 0 .8rem 1rem;">
+            {% for m in triagem_doacao.motivos_temporarios %}
+            <li>{{ m }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% if not triagem_doacao.motivos_definitivos and not triagem_doacao.motivos_temporarios %}
+        <p>Sem impedimentos identificados nesta triagem.</p>
+        {% endif %}
+
+        <p class="form-label" style="margin:.8rem 0 .3rem 0;">Orientações no dia da doação</p>
+        <ul style="margin:0 0 .8rem 1rem;">
+            {% for item in triagem_doacao.orientacoes_dia %}
+            <li>{{ item }}</li>
+            {% endfor %}
+        </ul>
+
+        <p class="form-label" style="margin:.8rem 0 .3rem 0;">Agendamento</p>
+        <p style="margin:0;">
+            {% for c in triagem_doacao.contatos %}
+            {{ c }}<br>
+            {% endfor %}
+            {{ triagem_doacao.endereco }}
+        </p>
+    </div>
+</div>
+{% endif %}
 
 {% if aval.observacoes %}
 <div class="card mb-3">

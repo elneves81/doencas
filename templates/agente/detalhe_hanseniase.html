@@ -5,11 +5,17 @@
 <div class="page-header">
     <a href="{{ url_for('agente.meus_formularios') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
     <h2 class="page-title">Formulário #{{ form.id }} — {{ form.paciente.nome }}</h2>
-    <a href="{{ url_for('agente.imprimir_hanseniase', fid=form.id) }}"
-       class="btn btn-sm btn-secondary" target="_blank"
-       title="Visualizar, imprimir ou exportar PDF">
-        🖨️ Imprimir / PDF
-    </a>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+        <a href="{{ url_for('agente.editar_hanseniase', fid=form.id) }}"
+           class="btn btn-sm btn-primary">&#9998; Editar respostas</a>
+        <a href="{{ url_for('agente.editar_paciente', pid=form.paciente.id) }}"
+           class="btn btn-sm btn-outline">&#9998; Editar paciente</a>
+        <a href="{{ url_for('agente.imprimir_hanseniase', fid=form.id) }}"
+           class="btn btn-sm btn-secondary" target="_blank"
+           title="Visualizar, imprimir ou exportar PDF">
+            🖨️ Imprimir / PDF
+        </a>
+    </div>
 </div>
 
 <div class="grid-2 mb-4">

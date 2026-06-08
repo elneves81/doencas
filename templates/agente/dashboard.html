@@ -45,6 +45,22 @@
     {% endfor %}
 </div>
 
+<!-- Status de disponibilidade offline -->
+<div class="card mt-3 offline-status-card" id="offline-status-card">
+    <div class="card-body offline-status-body">
+        <div class="offline-status-info">
+            <span class="offline-status-title">&#128241; Disponibilidade offline</span>
+            <span id="offline-cache-status" class="offline-status-badge offline-status-warn">⏳ Verificando...</span>
+        </div>
+        <button id="btn-preparar-offline"
+                onclick="SyncManager.prepararOffline()"
+                class="btn btn-sm btn-outline"
+                title="Atualizar os formulários salvos para uso offline">
+            &#128260; Atualizar cache offline
+        </button>
+    </div>
+</div>
+
 <div class="card mt-4">
     <div class="card-header">
         <h3 class="card-title">Últimos registros</h3>
@@ -54,7 +70,7 @@
         <div class="table-responsive">
             <table class="table">
                 <thead>
-                    <tr><th>Paciente</th><th>Doença</th><th>Suspeição</th><th>Data</th><th>Sync</th></tr>
+                    <tr><th>Paciente</th><th>Doença</th><th>Resultado</th><th>Data</th><th>Sync</th></tr>
                 </thead>
                 <tbody>
                 {% set all_forms = [] %}
@@ -65,7 +81,15 @@
                 <tr>
                     <td>{{ f.paciente.nome }}</td>
                     <td>{% if tipo == 'h' %}Hanseníase{% else %}{{ f.plano.titulo if f.plano else f.doenca | upper }}{% endif %}</td>
-                    <td><span class="badge suspeicao-{{ f.nivel_suspeicao }}">{{ f.nivel_suspeicao | upper }}</span></td>
+                    <td>
+                        <span class="badge suspeicao-{{ f.nivel_suspeicao }}">
+                            {% if tipo == 'a' and 'doacao' in (f.doenca or '')|lower and 'sangue' in (f.doenca or '')|lower %}
+                                {% if f.nivel_suspeicao == 'alto' %}INAPTO DEFINITIVO{% elif f.nivel_suspeicao == 'medio' %}INAPTO TEMPORARIO{% else %}APTO{% endif %}
+                            {% else %}
+                                {{ f.nivel_suspeicao | upper }}
+                            {% endif %}
+                        </span>
+                    </td>
                     <td>{{ f.data_preenchimento.strftime('%d/%m %H:%M') }}</td>
                     <td>{% if f.sincronizado %}&#10003;{% else %}<span class="text-warning">&#9201;</span>{% endif %}</td>
                 </tr>

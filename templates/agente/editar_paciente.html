@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Editar Paciente — {{ paciente.nome }}{% endblock %}
+{% block body_class %}form-page{% endblock %}
+
+{% block content %}
+<div class="form-container">
+
+    <div class="form-header-card">
+        <div class="form-header-logo">
+            <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="form-logo-brand">
+            <div>
+                <h1 class="form-main-title">Editar Dados do Paciente</h1>
+                <p class="form-subtitle">Corrija as informações cadastrais do paciente</p>
+            </div>
+        </div>
+    </div>
+
+    <form id="form-editar-paciente" method="POST"
+          action="{{ url_for('agente.editar_paciente', pid=paciente.id) }}" novalidate>
+
+        <input type="hidden" name="next" value="{{ next_url }}">
+
+        <div class="card mb-3">
+            <div class="card-header card-header-blue">
+                <h3 class="card-title">&#128100; Dados do Paciente</h3>
+            </div>
+            <div class="card-body">
+
+                <!-- Nome + CPF -->
+                <div class="form-row">
+                    <div class="form-group col-flex-3">
+                        <label class="form-label" for="nome">Nome completo *</label>
+                        <input type="text" id="nome" name="nome" class="form-control form-control-lg"
+                               required value="{{ paciente.nome }}" autocomplete="off">
+                    </div>
+                    <div class="form-group col-flex-2">
+                        <label class="form-label" for="cpf">CPF <span style="color:#c00">*</span></label>
+                        <input type="text" id="cpf" name="cpf" class="form-control form-control-lg"
+                               placeholder="000.000.000-00" maxlength="14" inputmode="numeric"
+                               value="{{ paciente.cpf or '' }}" autocomplete="off" required>
+                    </div>
+                </div>
+
+                <!-- Idade + Data Nascimento + Telefone -->
+                <div class="form-row">
+                    <div class="form-group col-flex-1">
+                        <label class="form-label" for="idade">Idade</label>
+                        <input type="number" id="idade" name="idade" class="form-control"
+                               min="0" max="130" value="{{ paciente.idade or '' }}">
+                    </div>
+                    <div class="form-group col-flex-1">
+                        <label class="form-label" for="data_nascimento">Data de Nascimento</label>
+                        <input type="date" id="data_nascimento" name="data_nascimento" class="form-control"
+                               value="{{ paciente.data_nascimento.isoformat() if paciente.data_nascimento else '' }}">
+                    </div>
+                    <div class="form-group col-flex-2">
+                        <label class="form-label" for="telefone">Telefone / WhatsApp</label>
+                        <input type="tel" id="telefone" name="telefone" class="form-control"
+                               placeholder="(42) 99999-9999" maxlength="15" inputmode="numeric"
+                               value="{{ paciente.telefone or '' }}">
+                    </div>
+                </div>
+
+                <!-- Endereço + CEP -->
+                <div class="form-row">
+                    <div class="form-group col-flex-3">
+                        <label class="form-label" for="endereco">Endereço</label>
+                        <input type="text" id="endereco" name="endereco" class="form-control"
+                               placeholder="Rua, número, bairro"
+                               value="{{ paciente.endereco or '' }}">
+                    </div>
+                    <div class="form-group" style="flex:0 0 140px;">
+                        <label class="form-label" for="cep">CEP</label>
+                        <input type="text" id="cep" name="cep" class="form-control"
+                               placeholder="00000-000" maxlength="9" inputmode="numeric"
+                               value="{{ paciente.cep or '' }}">
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="form-actions-sticky">
+            <button type="submit" class="btn btn-primary btn-xl">
+                &#128190; Salvar alterações
+            </button>
+            <a href="{{ url_for('agente.unificar_paciente', pid=paciente.id) }}"
+               class="btn btn-secondary btn-xl" title="Verificar e unificar cadastros duplicados">
+                &#128257; Verificar duplicatas
+            </a>
+            <a href="{{ next_url }}" class="btn btn-outline">Cancelar</a>
+        </div>
+
+        {% if conflito is defined and conflito %}
+        <div class="card mb-3" style="border:2px solid #f57c00;margin-top:1rem;">
+            <div class="card-body" style="background:#fff8e1;padding:1rem;">
+                <p style="margin:0;font-size:.95rem;">
+                    <strong>&#9888; CPF duplicado!</strong>
+                    O CPF informado j&aacute; est&aacute; vinculado a
+                    <strong>{{ conflito.nome }}</strong>
+                    (ID #{{ conflito.id }}).
+                    <a href="{{ url_for('agente.unificar_paciente', pid=conflito.id) }}"
+                       style="font-weight:600;">Clique aqui para unificar os cadastros &rarr;</a>
+                </p>
+            </div>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<script>
+// Formata CEP ao sair do campo
+document.getElementById('cep').addEventListener('blur', async function () {
+    const digits = this.value.replace(/\D/g, '');
+    if (digits.length === 8) {
+        this.value = digits.slice(0, 5) + '-' + digits.slice(5);
+        if (!navigator.onLine) return;
+        try {
+            const resp = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { cache: 'no-store' });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data.erro) return;
+            const endEl = document.getElementById('endereco');
+            if (endEl && !endEl.value.trim()) {
+                endEl.value = [data.logradouro, data.bairro].filter(Boolean).join(', ');
+            }
+        } catch (e) { /* sem rede ou API indisponível */ }
+    }
+});
+
+// Formata CPF ao sair do campo
+document.getElementById('cpf').addEventListener('blur', function () {
+    const d = this.value.replace(/\D/g, '');
+    if (d.length === 11) {
+        this.value = `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9)}`;
+    }
+});
+</script>
+{% endblock %}

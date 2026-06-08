@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{% if unidade %}Editar Unidade{% else %}Nova Unidade{% endif %}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/css/leaflet.css">
+{% endblock %}
 
 {% block content %}
 <div class="page-header">
@@ -9,7 +12,7 @@
     <a href="{{ url_for('admin.unidades') }}" class="btn btn-outline">← Voltar</a>
 </div>
 
-<div class="card" style="max-width:680px;">
+<div class="card" style="max-width:720px;">
     <div class="card-body">
         <form method="POST"
               action="{% if unidade %}{{ url_for('admin.editar_unidade', uid=unidade.id) }}{% else %}{{ url_for('admin.nova_unidade') }}{% endif %}">
@@ -41,6 +44,48 @@
                        placeholder="Ex.: MUNICIPIO DE GUARAPUAVA">
             </div>
 
+            <!-- ── Localização no mapa ── -->
+            <div class="form-group">
+                <label>📍 Localização no Mapa</label>
+
+                <!-- Busca por endereço / CEP -->
+                <div style="display:flex; gap:.5rem; margin-bottom:.6rem;">
+                    <input type="text" id="busca-endereco" class="form-control"
+                           placeholder="Digite o CEP ou endereço (ex: 85010-090 ou Rua das Flores, Guarapuava)"
+                           style="flex:1;"
+                           onkeydown="if(event.key==='Enter'){event.preventDefault(); buscarEndereco();}">
+                    <button type="button" class="btn btn-primary" onclick="buscarEndereco()" id="btn-buscar">
+                        🔍 Buscar
+                    </button>
+                </div>
+                <div id="busca-resultado" style="font-size:.83rem; margin-bottom:.4rem; min-height:1.2em;"></div>
+
+                <small class="form-hint" style="display:block; margin-bottom:.5rem;">
+                    Após a busca, você pode clicar no mapa ou arrastar o marcador para ajustar a posição exata.
+                </small>
+                <div id="mapa-picker" style="height:380px; border-radius:8px; border:1px solid #ddd;"></div>
+                <div style="display:flex; gap:1rem; margin-top:.5rem;">
+                    <div style="flex:1;">
+                        <label style="font-size:.82rem; color:var(--text-light);">Latitude</label>
+                        <input type="number" id="lat-input" name="latitude" class="form-control"
+                               step="0.000001"
+                               value="{{ unidade.latitude if unidade and unidade.latitude else '' }}"
+                               placeholder="-25.3942">
+                    </div>
+                    <div style="flex:1;">
+                        <label style="font-size:.82rem; color:var(--text-light);">Longitude</label>
+                        <input type="number" id="lng-input" name="longitude" class="form-control"
+                               step="0.000001"
+                               value="{{ unidade.longitude if unidade and unidade.longitude else '' }}"
+                               placeholder="-51.4572">
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="limparMarcador()"
+                                title="Remover marcador">✕ Limpar</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="form-group mt-3" style="display:flex; gap:.75rem;">
                 <button type="submit" class="btn btn-primary">
                     {% if unidade %}Salvar alterações{% else %}Criar unidade{% endif %}
@@ -50,4 +95,130 @@
         </form>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/vendor/leaflet.js"></script>
+<script>
+// Coordenadas iniciais: unidade existente ou centro de Guarapuava
+const LAT_INIT = {{ (unidade.latitude | string) if unidade and unidade.latitude else '-25.3942' }};
+const LNG_INIT = {{ (unidade.longitude | string) if unidade and unidade.longitude else '-51.4558' }};
+const TEM_COORD = {{ 'true' if unidade and unidade.latitude else 'false' }};
+
+const map = L.map('mapa-picker').setView([LAT_INIT, LNG_INIT], TEM_COORD ? 16 : 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap',
+    maxZoom: 19
+}).addTo(map);
+
+let marcador = null;
+
+function colocarMarcador(lat, lng) {
+    const pos = [lat, lng];
+    if (marcador) {
+        marcador.setLatLng(pos);
+    } else {
+        marcador = L.marker(pos, { draggable: true }).addTo(map);
+        marcador.on('dragend', function(e) {
+            const p = e.target.getLatLng();
+            atualizarInputs(p.lat, p.lng);
+        });
+    }
+    atualizarInputs(lat, lng);
+}
+
+function atualizarInputs(lat, lng) {
+    document.getElementById('lat-input').value = lat.toFixed(6);
+    document.getElementById('lng-input').value = lng.toFixed(6);
+}
+
+function limparMarcador() {
+    if (marcador) { map.removeLayer(marcador); marcador = null; }
+    document.getElementById('lat-input').value = '';
+    document.getElementById('lng-input').value = '';
+}
+
+// ── Busca por CEP ou endereço via Nominatim ──────────────────
+async function buscarEndereco() {
+    const input = document.getElementById('busca-endereco');
+    const resultado = document.getElementById('busca-resultado');
+    const btn = document.getElementById('btn-buscar');
+
+    let termo = input.value.trim();
+    if (!termo) return;
+
+    // CEP: remove traço e complementa com "Guarapuava PR Brasil"
+    const soCep = termo.replace(/\D/g, '');
+    if (soCep.length === 8) {
+        termo = soCep.replace(/(\d{5})(\d{3})/, '$1-$2') + ', Guarapuava, PR, Brasil';
+    } else if (!termo.toLowerCase().includes('guarapuava')) {
+        termo += ', Guarapuava, PR, Brasil';
+    }
+
+    btn.disabled = true;
+    btn.textContent = '⏳';
+    resultado.innerHTML = '<span style="color:#888;">Buscando...</span>';
+
+    try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(termo)}&countrycodes=br`;
+        const resp = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+        const data = await resp.json();
+
+        if (!data.length) {
+            resultado.innerHTML = '<span style="color:#c0392b;">❌ Endereço não encontrado. Tente com mais detalhes ou clique direto no mapa.</span>';
+            return;
+        }
+
+        const melhor = data[0];
+        const lat = parseFloat(melhor.lat);
+        const lng = parseFloat(melhor.lon);
+
+        colocarMarcador(lat, lng);
+        map.setView([lat, lng], 17);
+        resultado.innerHTML = `<span style="color:#27ae60;">✅ ${melhor.display_name}</span>`;
+
+        // Se houver múltiplos resultados, mostra lista clicável
+        if (data.length > 1) {
+            const lista = data.slice(1).map((r, i) => {
+                const la = parseFloat(r.lat), lo = parseFloat(r.lon);
+                return `<a href="#" style="display:block; font-size:.8rem; color:#2980b9; margin-top:2px;"
+                    onclick="event.preventDefault(); colocarMarcador(${la},${lo}); map.setView([${la},${lo}],17);
+                    document.getElementById('busca-resultado').querySelector('span').textContent='✅ ${r.display_name.replace(/'/g,"'")}'; this.parentElement.querySelectorAll('a').forEach(e=>e.remove());">
+                    ↳ ${r.display_name}
+                </a>`;
+            }).join('');
+            resultado.innerHTML += lista;
+        }
+
+    } catch(e) {
+        resultado.innerHTML = '<span style="color:#c0392b;">❌ Erro ao consultar serviço de geocodificação.</span>';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 Buscar';
+    }
+}
+
+// Clique no mapa define posição
+map.on('click', function(e) {
+    colocarMarcador(e.latlng.lat, e.latlng.lng);
+    map.setView(e.latlng, Math.max(map.getZoom(), 16));
+});
+
+// Se unidade já tem coordenada, coloca marcador
+if (TEM_COORD) {
+    colocarMarcador(LAT_INIT, LNG_INIT);
+}
+
+// Inputs manuais também movem o marcador
+document.getElementById('lat-input').addEventListener('change', sincronizarInputs);
+document.getElementById('lng-input').addEventListener('change', sincronizarInputs);
+function sincronizarInputs() {
+    const lat = parseFloat(document.getElementById('lat-input').value);
+    const lng = parseFloat(document.getElementById('lng-input').value);
+    if (!isNaN(lat) && !isNaN(lng)) {
+        colocarMarcador(lat, lng);
+        map.setView([lat, lng], Math.max(map.getZoom(), 16));
+    }
+}
+</script>
 {% endblock %}

@@ -16,8 +16,9 @@
                    class="form-control" style="flex:3; min-width:220px;">
             <select name="perfil" class="form-control" style="flex:1; min-width:140px;">
                 <option value="">Todos os perfis</option>
-                <option value="admin"  {% if perfil_f == 'admin'  %}selected{% endif %}>Administrador</option>
-                <option value="agente" {% if perfil_f == 'agente' %}selected{% endif %}>Agente de Saúde</option>
+                <option value="admin"        {% if perfil_f == 'admin'        %}selected{% endif %}>Administrador</option>
+                <option value="coordenador"  {% if perfil_f == 'coordenador'  %}selected{% endif %}>Coordenador</option>
+                <option value="agente"       {% if perfil_f == 'agente'       %}selected{% endif %}>Agente de Saúde</option>
             </select>
             <select name="unidade" class="form-control" style="flex:2; min-width:180px;">
                 <option value="">Todas as unidades</option>
@@ -68,8 +69,12 @@
                     <td style="font-size:.82rem;">{{ u.email or '—' }}</td>
                     <td style="font-size:.82rem;">{{ u.unidade_saude or '—' }}</td>
                     <td>
-                        {% if u.perfil == 'admin' %}
+                        {% if u.perfil == 'superadmin' %}
+                        <span class="badge badge-warning">SuperAdmin</span>
+                        {% elif u.perfil == 'admin' %}
                         <span class="badge badge-danger">Admin</span>
+                        {% elif u.perfil == 'coordenador' %}
+                        <span class="badge" style="background:#2980b9;color:#fff">Coordenador</span>
                         {% else %}
                         <span class="badge badge-info">Agente</span>
                         {% endif %}

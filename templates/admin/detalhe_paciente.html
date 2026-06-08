@@ -5,6 +5,13 @@
 <div class="page-header">
     <a href="{{ url_for('admin.pacientes') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
     <h2 class="page-title">{{ paciente.nome }}</h2>
+    {% if current_user.is_superadmin() %}
+    <form method="POST"
+          action="{{ url_for('admin.excluir_paciente', pid=paciente.id) }}"
+          onsubmit="return confirm('Excluir {{ paciente.nome }} e TODOS os seus formulários?\nEsta ação não pode ser desfeita.')">
+        <button type="submit" class="btn btn-sm btn-danger">&#128465; Excluir paciente</button>
+    </form>
+    {% endif %}
 </div>
 
 <div class="grid-2 mb-4">
@@ -62,6 +69,13 @@
                         <a href="{{ url_for('admin.imprimir_formulario', fid=f.id) }}"
                            target="_blank" class="btn btn-sm btn-secondary"
                            title="Visualizar, imprimir ou exportar PDF">🖨️</a>
+                        {% if current_user.is_superadmin() %}
+                        <form method="POST" style="display:inline;"
+                              action="{{ url_for('admin.excluir_formulario_hanseniase', fid=f.id) }}"
+                              onsubmit="return confirm('Excluir este formulário? Não pode ser desfeito.')">
+                            <button type="submit" class="btn btn-sm btn-danger" title="Excluir">&#128465;</button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% else %}

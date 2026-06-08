@@ -30,8 +30,10 @@
         <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="navbar-logo-brand">
         {% if current_user.is_superadmin() %}
         <span class="badge-perfil superadmin">SuperAdmin</span>
-        {% elif current_user.is_admin() %}
+        {% elif current_user.is_full_admin() %}
         <span class="badge-perfil admin">Admin</span>
+        {% elif current_user.is_coordenador() %}
+        <span class="badge-perfil coordenador">Coordenador</span>
         {% else %}
         <span class="badge-perfil agente">Agente</span>
         {% endif %}
@@ -49,8 +51,15 @@
         <a href="{{ url_for('admin.importar_ldap') }}" class="nav-link {% if request.endpoint == 'admin.importar_ldap' %}active{% endif %}">Importar AD</a>
         <a href="{{ url_for('admin.relatorios') }}" class="nav-link {% if request.endpoint == 'admin.relatorios' %}active{% endif %}">Relatórios</a>
         <a href="{{ url_for('admin.mapa_calor') }}" class="nav-link {% if request.endpoint == 'admin.mapa_calor' %}active{% endif %}">&#127759; Mapa</a>
-        {% elif current_user.is_admin() %}
-        {# ── Admin: apenas visualização e operação ── #}
+        {% elif current_user.is_coordenador() %}
+        {# ── Coordenador de Unidade: parte administrativa ── #}
+        <a href="{{ url_for('admin.dashboard') }}" class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{{ url_for('admin.formularios') }}" class="nav-link {% if request.endpoint == 'admin.formularios' %}active{% endif %}">Formulários</a>
+        <a href="{{ url_for('admin.pacientes') }}" class="nav-link {% if request.endpoint == 'admin.pacientes' %}active{% endif %}">Pacientes</a>
+        <a href="{{ url_for('admin.relatorios') }}" class="nav-link {% if request.endpoint == 'admin.relatorios' %}active{% endif %}">Relatórios</a>
+        <a href="{{ url_for('admin.mapa_calor') }}" class="nav-link {% if request.endpoint == 'admin.mapa_calor' %}active{% endif %}">&#127759; Mapa</a>
+        {% elif current_user.is_full_admin() %}
+        {# ── Admin: visualização e operação ── #}
         <a href="{{ url_for('admin.dashboard') }}" class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">Dashboard</a>
         <a href="{{ url_for('admin.formularios') }}" class="nav-link {% if request.endpoint == 'admin.formularios' %}active{% endif %}">Formulários</a>
         <a href="{{ url_for('admin.pacientes') }}" class="nav-link {% if request.endpoint == 'admin.pacientes' %}active{% endif %}">Pacientes</a>
@@ -97,7 +106,7 @@
     </div>
 </footer>
 
-<script src="/static/js/app.js?v=20260326a"></script>
+<script src="/static/js/app.js?v=20260603c"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

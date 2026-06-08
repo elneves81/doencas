@@ -13,6 +13,7 @@ class Config:
         f"sqlite:///{os.path.join(BASE_DIR, 'doencas.db')}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    AUTO_CREATE_TABLES = os.environ.get("AUTO_CREATE_TABLES", "false").lower() == "true"
 
     # LDAP / Active Directory Guarapuava
     LDAP_HOST = os.environ.get("LDAP_HOST", "ldap://10.0.0.200")

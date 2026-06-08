@@ -5,8 +5,8 @@
 <div class="page-header">
     <a href="{{ url_for('admin.usuarios') }}" class="btn btn-sm btn-outline">&larr; Voltar</a>
     <h2 class="page-title">&#128100; {{ usuario.nome_completo }}</h2>
-    <span class="badge {% if usuario.perfil == 'superadmin' %}badge-warning{% elif usuario.perfil == 'admin' %}badge-danger{% else %}badge-info{% endif %}" style="font-size:.9rem; padding:.4rem .9rem;">
-        {% if usuario.perfil == 'superadmin' %}SuperAdministrador{% elif usuario.perfil == 'admin' %}Administrador{% else %}Agente de Saúde{% endif %}
+    <span class="badge {% if usuario.perfil == 'superadmin' %}badge-warning{% elif usuario.perfil == 'admin' %}badge-danger{% elif usuario.perfil == 'coordenador' %}badge-primary{% else %}badge-info{% endif %}" style="font-size:.9rem; padding:.4rem .9rem;">
+        {% if usuario.perfil == 'superadmin' %}SuperAdministrador{% elif usuario.perfil == 'admin' %}Administrador{% elif usuario.perfil == 'coordenador' %}Coordenador de Unidade{% else %}Agente de Saúde{% endif %}
     </span>
     {% if not usuario.ativo %}
     <span class="badge badge-danger" style="font-size:.9rem; padding:.4rem .9rem;">INATIVO</span>
@@ -59,8 +59,9 @@
                     <select name="perfil" class="form-control">
                         <option value="agente" {% if usuario.perfil == 'agente' %}selected{% endif %}>
                             Agente de Saúde — acesso básico
-                        </option>
-                        <option value="admin" {% if usuario.perfil == 'admin' %}selected{% endif %}>
+                        </option>                        <option value="coordenador" {% if usuario.perfil == 'coordenador' %}selected{% endif %}>
+                            Coordenador de Unidade &mdash; painel, formulários, pacientes e relatórios
+                        </option>                        <option value="admin" {% if usuario.perfil == 'admin' %}selected{% endif %}>
                             Administrador — painel, formulários e relatórios
                         </option>
                         <option value="superadmin" {% if usuario.perfil == 'superadmin' %}selected{% endif %}>

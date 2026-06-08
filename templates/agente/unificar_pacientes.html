@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Unificar Cadastros — {{ paciente.nome }}{% endblock %}
+{% block body_class %}form-page{% endblock %}
+
+{% block content %}
+<div class="form-container">
+
+    <div class="form-header-card">
+        <div class="form-header-logo">
+            <img src="/static/icons/logo-sivd-main.png" alt="SIVD" class="form-logo-brand">
+            <div>
+                <h1 class="form-main-title">Unificar Cadastros Duplicados</h1>
+                <p class="form-subtitle">Selecione qual registro deseja manter como principal</p>
+            </div>
+        </div>
+    </div>
+
+    {% if not candidatos %}
+    <div class="card mb-3">
+        <div class="card-body" style="text-align:center;padding:2rem;">
+            <p style="font-size:1.1rem;color:#555;">
+                Nenhum cadastro duplicado encontrado para <strong>{{ paciente.nome }}</strong>.
+            </p>
+            <a href="{{ url_for('agente.editar_paciente', pid=paciente.id) }}"
+               class="btn btn-outline" style="margin-top:1rem;">← Voltar</a>
+        </div>
+    </div>
+    {% else %}
+
+    <!-- Card do paciente base -->
+    <div class="card mb-3" style="border:2px solid #1976d2;">
+        <div class="card-header card-header-blue">
+            <h3 class="card-title">&#128100; Cadastro de origem — ID #{{ paciente.id }}</h3>
+        </div>
+        <div class="card-body">
+            <div class="form-row">
+                <div class="form-group col-flex-2">
+                    <label class="form-label">Nome</label>
+                    <p class="form-static">{{ paciente.nome }}</p>
+                </div>
+                <div class="form-group col-flex-1">
+                    <label class="form-label">CPF</label>
+                    <p class="form-static">{{ paciente.cpf or '—' }}</p>
+                </div>
+                <div class="form-group col-flex-1">
+                    <label class="form-label">Telefone</label>
+                    <p class="form-static">{{ paciente.telefone or '—' }}</p>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-flex-3">
+                    <label class="form-label">Endereço</label>
+                    <p class="form-static">{{ paciente.endereco or '—' }}</p>
+                </div>
+                <div class="form-group col-flex-1">
+                    <label class="form-label">Registros</label>
+                    <p class="form-static">
+                        {{ paciente.formularios_hanseniase.count() + paciente.avaliacoes.count() }}
+                        formulário(s)
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p style="text-align:center;font-size:.95rem;color:#666;margin-bottom:1rem;">
+        Escolha um dos possíveis duplicados abaixo e confirme qual registro ficará ativo.<br>
+        <strong>Todos os formulários e avaliações serão migrados para o registro mantido.</strong>
+        O outro será excluído definitivamente.
+    </p>
+
+    {% for cand in candidatos %}
+    <form method="POST" action="{{ url_for('agente.unificar_confirmar') }}"
+          onsubmit="return confirmarUnificacao('{{ cand.nome }}', '{{ paciente.nome }}')">
+
+        <div class="card mb-3" style="border:1px solid #e0e0e0;">
+            <div class="card-header" style="background:#f5f5f5;">
+                <h3 class="card-title" style="color:#333;">
+                    &#128203; Possível duplicata — ID #{{ cand.id }}
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="form-row">
+                    <div class="form-group col-flex-2">
+                        <label class="form-label">Nome</label>
+                        <p class="form-static">{{ cand.nome }}</p>
+                    </div>
+                    <div class="form-group col-flex-1">
+                        <label class="form-label">CPF</label>
+                        <p class="form-static">{{ cand.cpf or '—' }}</p>
+                    </div>
+                    <div class="form-group col-flex-1">
+                        <label class="form-label">Telefone</label>
+                        <p class="form-static">{{ cand.telefone or '—' }}</p>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group col-flex-3">
+                        <label class="form-label">Endereço</label>
+                        <p class="form-static">{{ cand.endereco or '—' }}</p>
+                    </div>
+                    <div class="form-group col-flex-1">
+                        <label class="form-label">Registros</label>
+                        <p class="form-static">
+                            {{ cand.formularios_hanseniase.count() + cand.avaliacoes.count() }}
+                            formulário(s)
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Escolha de qual manter -->
+            <div class="card-body" style="background:#fafafa;border-top:1px solid #eee;">
+                <p style="font-size:.9rem;font-weight:600;margin-bottom:.75rem;">
+                    Qual registro deseja <strong>manter</strong>?
+                </p>
+                <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+
+                    <!-- Manter o de origem, remover a duplicata -->
+                    <button type="submit" name="acao" class="btn btn-primary"
+                            value="manter_origem"
+                            onclick="
+                                document.getElementById('manter_{{ cand.id }}a').value = {{ paciente.id }};
+                                document.getElementById('remover_{{ cand.id }}a').value = {{ cand.id }};
+                            ">
+                        &#10003; Manter <em>{{ paciente.nome | truncate(25, True) }}</em>
+                        <small style="display:block;font-size:.75rem;opacity:.8;">
+                            ({{ paciente.formularios_hanseniase.count() + paciente.avaliacoes.count() }} registros)
+                        </small>
+                    </button>
+
+                    <!-- Manter a duplicata, remover o de origem -->
+                    <button type="submit" name="acao" class="btn btn-secondary"
+                            value="manter_duplicata"
+                            onclick="
+                                document.getElementById('manter_{{ cand.id }}a').value = {{ cand.id }};
+                                document.getElementById('remover_{{ cand.id }}a').value = {{ paciente.id }};
+                            ">
+                        &#10003; Manter <em>{{ cand.nome | truncate(25, True) }}</em>
+                        <small style="display:block;font-size:.75rem;opacity:.8;">
+                            ({{ cand.formularios_hanseniase.count() + cand.avaliacoes.count() }} registros)
+                        </small>
+                    </button>
+
+                </div>
+                <input type="hidden" id="manter_{{ cand.id }}a" name="manter_id" value="">
+                <input type="hidden" id="remover_{{ cand.id }}a" name="remover_id" value="">
+            </div>
+        </div>
+    </form>
+    {% endfor %}
+
+    <div style="text-align:center;margin-top:1.5rem;">
+        <a href="{{ url_for('agente.editar_paciente', pid=paciente.id) }}"
+           class="btn btn-outline">← Cancelar e voltar</a>
+    </div>
+
+    {% endif %}
+</div>
+
+<script>
+function confirmarUnificacao(nomeDuplicata, nomeOrigem) {
+    return confirm(
+        'Tem certeza que deseja unificar?\n\n' +
+        'Esta ação vai:\n' +
+        '• Migrar TODOS os formulários para o cadastro escolhido\n' +
+        '• Excluir permanentemente o outro cadastro\n\n' +
+        'Não é possível desfazer esta operação.'
+    );
+}
+</script>
+{% endblock %}

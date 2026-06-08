@@ -39,6 +39,22 @@
                     </div>
                 </div>
                 <div class="form-row">
+                    <div class="form-group col-flex-2">
+                        <label class="form-label" for="cpf">CPF <span style="color:#c00">*</span>
+                            <span id="cpf-status" style="font-size:.8rem;margin-left:.4rem;"></span>
+                        </label>
+                        <input type="text" id="cpf" name="cpf" class="form-control"
+                               placeholder="000.000.000-00" maxlength="14" inputmode="numeric"
+                               autocomplete="off" required>
+                    </div>
+                    <div class="form-group col-flex-1">
+                        <label class="form-label" for="telefone">Telefone / WhatsApp</label>
+                        <input type="tel" id="telefone" name="telefone" class="form-control"
+                               placeholder="(42) 99999-9999" maxlength="15"
+                               inputmode="numeric">
+                    </div>
+                </div>
+                <div class="form-row">
                     <div class="form-group col-flex-3">
                         <label class="form-label" for="endereco">Endereço</label>
                         <input type="text" id="endereco" name="endereco" class="form-control"
@@ -52,12 +68,6 @@
                     </div>
                 </div>
                 <div class="form-row">
-                    <div class="form-group col-flex-1">
-                        <label class="form-label" for="telefone">Telefone / WhatsApp</label>
-                        <input type="tel" id="telefone" name="telefone" class="form-control"
-                               placeholder="(42) 99999-9999" maxlength="15"
-                               inputmode="numeric">
-                    </div>
                     <div class="form-group col-flex-1">
                         <label class="form-label" for="cidade">Município</label>
                         <input type="text" id="cidade" name="cidade" class="form-control"
@@ -129,9 +139,9 @@
         <div class="card suspeicao-live mb-3" id="suspeicao-card">
             <div class="card-body suspeicao-body">
                 <div class="suspeicao-info">
-                    <span class="suspeicao-label">Itens marcados:</span>
+                    <span class="suspeicao-label">Pontuação:</span>
                     <span class="suspeicao-value" id="contador-valor">0</span>
-                    <span class="suspeicao-label">/ 14</span>
+                    <span class="suspeicao-label">/ 15</span>
                 </div>
                 <div class="suspeicao-nivel" id="suspeicao-nivel">
                     <span class="badge badge-lg suspeicao-nenhum">NENHUMA SUSPEIÇÃO</span>
@@ -221,6 +231,38 @@ document.getElementById('telefone').addEventListener('input', function() {
     this.value = v;
 });
 
+// ── Máscara CPF
+document.getElementById('cpf').addEventListener('input', function () {
+    let d = this.value.replace(/\D/g, '').slice(0, 11);
+    if (d.length > 9) d = d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9);
+    else if (d.length > 6) d = d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6);
+    else if (d.length > 3) d = d.slice(0,3)+'.'+d.slice(3);
+    this.value = d;
+});
+
+// ── Busca paciente por CPF (apenas online)
+document.getElementById('cpf').addEventListener('blur', async function () {
+    const digits = this.value.replace(/\D/g, '');
+    const statusEl = document.getElementById('cpf-status');
+    if (digits.length !== 11) { if (statusEl) statusEl.textContent = ''; return; }
+    if (!navigator.onLine) return;
+    try {
+        const resp = await fetch('/agente/api/paciente/cpf/' + digits, { cache: 'no-store' });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.encontrado) {
+            document.getElementById('nome').value     = data.nome     || '';
+            document.getElementById('idade').value    = data.idade    || '';
+            document.getElementById('telefone').value = data.telefone || '';
+            document.getElementById('endereco').value = data.endereco || '';
+            document.getElementById('cep').value      = data.cep      || '';
+            if (statusEl) statusEl.innerHTML = '<span style="color:green">&#10003; paciente encontrado</span>';
+        } else {
+            if (statusEl) statusEl.innerHTML = '<span style="color:#888">novo paciente</span>';
+        }
+    } catch (e) { /* sem rede */ }
+});
+
 // ── Máscara de CEP: 00000-000
 document.getElementById('cep').addEventListener('input', function() {
     let v = this.value.replace(/\D/g, '').slice(0, 8);
@@ -228,9 +270,28 @@ document.getElementById('cep').addEventListener('input', function() {
     this.value = v;
 });
 
+// ── Auto-preenchimento de endereço via ViaCEP (somente online)
+document.getElementById('cep').addEventListener('blur', async function () {
+    const digits = this.value.replace(/\D/g, '');
+    if (digits.length !== 8 || !navigator.onLine) return;
+    try {
+        const resp = await fetch('https://viacep.com.br/ws/' + digits + '/json/', { cache: 'no-store' });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (data.erro) return;
+        const endEl = document.getElementById('endereco');
+        if (endEl && !endEl.value.trim()) {
+            endEl.value = [data.logradouro, data.bairro].filter(Boolean).join(', ');
+        }
+    } catch (e) { /* API indisponível */ }
+});
+
 function atualizarContador() {
-    const checks = document.querySelectorAll('.questao-checkbox:checked');
-    const total = checks.length;
+    // Perguntas 1-13 valem 1 ponto; pergunta 14 (histórico familiar) vale 2 pontos
+    let total = 0;
+    document.querySelectorAll('.questao-checkbox:checked').forEach(cb => {
+        total += (cb.name === 'historico_familiar') ? 2 : 1;
+    });
     document.getElementById('contador-valor').textContent = total;
 
     let nivel = 'nenhum';
@@ -253,6 +314,7 @@ function SalvarOffline() {
     const dados = {
         uuid_offline: document.getElementById('uuid_offline').value,
         paciente_nome: form.nome.value.trim(),
+        paciente_cpf: (document.getElementById('cpf') || {}).value || '',
         paciente_idade: form.idade.value || null,
         paciente_endereco: form.endereco.value.trim(),
         paciente_cep: document.getElementById('cep').value.trim(),

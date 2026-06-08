@@ -49,6 +49,17 @@ def superadmin_required(f):
     return decorated
 
 
+def full_admin_required(f):
+    """Requer perfil admin ou superadmin. Coordenador não tem acesso."""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_full_admin():
+            flash("Acesso restrito ao administrador.", "danger")
+            return redirect(url_for("admin.dashboard"))
+        return f(*args, **kwargs)
+    return decorated
+
+
 @admin_bp.route("/")
 @login_required
 @admin_required
@@ -105,6 +116,47 @@ def detalhe_paciente(pid):
                    .filter_by(paciente_id=pid)
                    .order_by(FormularioHanseniase.data_preenchimento.desc()).all())
     return render_template("admin/detalhe_paciente.html", paciente=paciente, formularios=formularios)
+
+
+@admin_bp.route("/pacientes/<int:pid>/excluir", methods=["POST"])
+@login_required
+@superadmin_required
+def excluir_paciente(pid):
+    """Exclui paciente e todos os seus formulários/avaliações."""
+    paciente = db.get_or_404(Paciente, pid)
+    nome = paciente.nome
+    FormularioHanseniase.query.filter_by(paciente_id=pid).delete(synchronize_session=False)
+    AvaliacaoDoenca.query.filter_by(paciente_id=pid).delete(synchronize_session=False)
+    db.session.delete(paciente)
+    db.session.commit()
+    flash(f"Paciente \"{nome}\" e todos os seus registros foram excluídos.", "success")
+    return redirect(url_for("admin.pacientes"))
+
+
+@admin_bp.route("/formularios/hanseniase/<int:fid>/excluir", methods=["POST"])
+@login_required
+@superadmin_required
+def excluir_formulario_hanseniase(fid):
+    """Exclui somente um formulário de hanseníase."""
+    form = db.get_or_404(FormularioHanseniase, fid)
+    pid = form.paciente_id
+    db.session.delete(form)
+    db.session.commit()
+    flash("Formulário de hanseníase excluído.", "success")
+    return redirect(url_for("admin.detalhe_paciente", pid=pid))
+
+
+@admin_bp.route("/formularios/avaliacao/<int:aid>/excluir", methods=["POST"])
+@login_required
+@superadmin_required
+def excluir_avaliacao(aid):
+    """Exclui somente uma avaliação."""
+    aval = db.get_or_404(AvaliacaoDoenca, aid)
+    pid = aval.paciente_id
+    db.session.delete(aval)
+    db.session.commit()
+    flash("Avaliação excluída.", "success")
+    return redirect(url_for("admin.detalhe_paciente", pid=pid))
 
 
 @admin_bp.route("/formularios/<int:fid>/imprimir")
@@ -272,9 +324,10 @@ def editar_usuario(uid):
     usuario.email         = request.form.get("email", "").strip()
     usuario.unidade_saude = request.form.get("unidade_saude", "").strip()
     novo_perfil = request.form.get("perfil", "")
-    if novo_perfil in ("superadmin", "admin", "agente"):
-        if usuario.id == current_user.id and novo_perfil != "superadmin":
-            flash("Não é possível rebaixar sua própria conta.", "danger")
+    if novo_perfil in ("superadmin", "admin", "coordenador", "agente"):
+        # Impede apenas que o superadmin rebaixe a própria conta
+        if usuario.id == current_user.id and current_user.is_superadmin() and novo_perfil != "superadmin":
+            flash("Não é possível rebaixar sua própria conta de superadministrador.", "danger")
         else:
             usuario.perfil = novo_perfil
     db.session.commit()
@@ -403,40 +456,60 @@ def relatorios():
 
 # Coordenadas dos postos/unidades de Guarapuava (lat, lng)
 _COORDS_UNIDADES = {
+    # ── ESFs urbanas ─────────────────────────────────────────────────────────
     "ESF TANCREDO NEVES":                               (-25.3886, -51.4683),
     "ESF JARDIM ARAUCARIA":                             (-25.3712, -51.4702),
     "ESF CONCORDIA":                                    (-25.3665, -51.4488),
     "ESF VILA CARLI":                                   (-25.4148, -51.4822),
     "ESF VILA COLIBRI":                                 (-25.4028, -51.4612),
     "ESF RIO DAS PEDRAS":                               (-25.3842, -51.5108),
-    "ESF ENTRE RIOS II":                                (-25.5068, -51.4540),
     "ESF RESIDENCIAL 2000":                             (-25.3848, -51.4445),
-    "ESF JORDAO":                                       (-25.8780, -51.9610),
     "ESF SAO CRISTOVAO":                                (-25.3960, -51.4835),
     "ESF MORRO ALTO":                                   (-25.4285, -51.4665),
-    "CENTRO DE SAUDE DA MULHER":                        (-25.3942, -51.4572),
-    "UNIDADE DE PRONTO ATENDIMENTO TRIANON":            (-25.4082, -51.4438),
-    "UNIDADE DE PRONTO ATENDIMENTO PRIMAVERA":          (-25.3880, -51.4520),
-    "AMBULATORIO MUNICIPAL PNEUMOLOGIA E DERMATOLOGIA SANITARIA": (-25.3962, -51.4582),
     "ESF GUARA":                                        (-25.4010, -51.4495),
     "ESF BOQUEIRAO":                                    (-25.3778, -51.4948),
     "ESF XARQUINHO II":                                 (-25.4185, -51.4630),
-    "ESF PALMEIRINHA VOLANTE":                          (-25.5830, -51.5812),
+    "ESF XARQUINHO":                                    (-25.4172, -51.4618),
     "ESF SANTANA":                                      (-25.3935, -51.4458),
-    "CAPS II GUARAPUAVA":                               (-25.3950, -51.4598),
     "ESF SANTA CRUZ":                                   (-25.4108, -51.4378),
     "ESF VILA BELA":                                    (-25.3990, -51.4760),
     "ESF ADAO KAMINSKI":                                (-25.3740, -51.4558),
     "ESF GUAIRACA":                                     (-25.3695, -51.4620),
     "ESF BONSUCESSO":                                   (-25.4060, -51.4520),
-    "ESF ENTRE RIOS":                                   (-25.5040, -51.4498),
     "ESF PAZ E BEM":                                    (-25.4220, -51.4740),
+    "ESF CENTRO GEORGE KARAM":                          (-25.3942, -51.4572),
+    "ESF JARDIM DAS AMERICAS":                          (-25.3748, -51.4418),
+    "ESF PARQUE DAS ARVORES":                           (-25.4102, -51.4368),
+    "ESF PLANALTO":                                     (-25.4005, -51.4695),
+    "ESF PRIMAVERA":                                    (-25.3882, -51.4318),
+    "ESF RECANTO FELIZ":                                (-25.4155, -51.4535),
+    "ESF SAO MIGUEL":                                   (-25.4348, -51.4830),
+    "ESF VILA FEROZ":                                   (-25.3838, -51.4768),
+    # ── ESFs rurais / distritos ───────────────────────────────────────────────
+    "ESF ENTRE RIOS II":                                (-25.5068, -51.4540),
+    "ESF ENTRE RIOS":                                   (-25.5040, -51.4498),
+    "ESF JORDAO":                                       (-25.8780, -51.9610),
+    "ESF PALMEIRINHA VOLANTE":                          (-25.5830, -51.5812),
     "ESF PALMEIRINHA":                                  (-25.5820, -51.5840),
+    "ESF CAMPO VELHO":                                  (-25.5420, -51.4978),
+    # ── Unidades especializadas / UPA ────────────────────────────────────────
+    "CENTRO DE SAUDE DA MULHER":                        (-25.3942, -51.4572),
+    "UNIDADE DE PRONTO ATENDIMENTO TRIANON":            (-25.4082, -51.4438),
+    "UNIDADE DE PRONTO ATENDIMENTO PRIMAVERA":          (-25.3880, -51.4520),
+    "UPA 24H BATEL":                                    (-25.3985, -51.4625),
+    "AMBULATORIO MUNICIPAL PNEUMOLOGIA E DERMATOLOGIA SANITARIA": (-25.3962, -51.4582),
+    "AMBULATORIO DE CURATIVOS ESPECIAIS GUARAPUAVA":    (-25.3958, -51.4576),
+    "SAE SERVICO DE ATENDIMENTO ESPECIALIZADO":         (-25.3970, -51.4595),
+    # ── CAPS ─────────────────────────────────────────────────────────────────
+    "CAPS II GUARAPUAVA":                               (-25.3950, -51.4598),
     "CAPS AD GUARAPUAVA":                               (-25.3958, -51.4610),
     "CAPS AD III ADULTO CIS 5 REGIONAL DE SAUDE":       (-25.3972, -51.4628),
     "CAPS AD III INFANTO JUVENIL CIS 5 REGIONAL DE SAUDE": (-25.3968, -51.4622),
+    # ── Apoio / Administrativo ────────────────────────────────────────────────
     "LABORATORIO MUNICIPAL GUARAPUAVA":                 (-25.3945, -51.4565),
     "SECRETARIA MUNICIPAL DE SAUDE VIGILANCIA EM SAUDE": (-25.3935, -51.4545),
+    "CEO CENTRO DE ESPECIALIDADES ODONTOLOGICAS GPUAVA": (-25.3948, -51.4560),
+    "MELHOR EM CASA GUARAPUAVA":                        (-25.3952, -51.4558),
 }
 
 @admin_bp.route("/mapa-calor")
@@ -494,12 +567,17 @@ def mapa_calor_dados():
     features = []
 
     for u in unidades_db:
-        coords = _COORDS_UNIDADES.get(u.nome.strip().upper().replace("  ", " "))
-        if not coords:
-            coords = next(
-                (v for k, v in _COORDS_UNIDADES.items() if k in u.nome.upper() or u.nome.upper() in k),
-                None
-            )
+        # Primeiro: coordenada definida pelo admin no banco
+        if u.latitude and u.longitude:
+            coords = (u.latitude, u.longitude)
+        else:
+            # Fallback: dicionário hardcoded enquanto unidade ainda não foi georreferenciada
+            coords = _COORDS_UNIDADES.get(u.nome.strip().upper().replace("  ", " "))
+            if not coords:
+                coords = next(
+                    (v for k, v in _COORDS_UNIDADES.items() if k in u.nome.upper() or u.nome.upper() in k),
+                    None
+                )
         if not coords:
             continue
 
@@ -537,7 +615,7 @@ def mapa_calor_dados():
 
 @admin_bp.route("/sincronizacoes")
 @login_required
-@admin_required
+@full_admin_required
 def sincronizacoes():
     logs = (LogSincronizacao.query
             .order_by(LogSincronizacao.data_hora.desc())
@@ -551,7 +629,7 @@ def sincronizacoes():
 
 @admin_bp.route("/unidades")
 @login_required
-@admin_required
+@full_admin_required
 def unidades():
     q        = request.args.get("q", "").strip()
     status_f = request.args.get("status", "")
@@ -585,13 +663,17 @@ def nova_unidade():
         cnes    = request.form.get("cnes", "").strip()
         nome    = request.form.get("nome", "").strip()
         gestora = request.form.get("gestora", "").strip()
+        lat_str = request.form.get("latitude", "").strip()
+        lng_str = request.form.get("longitude", "").strip()
         if not cnes or not nome:
             flash("CNES e nome são obrigatórios.", "danger")
             return render_template("admin/form_unidade.html", unidade=None)
         if UnidadeSaude.query.filter_by(cnes=cnes).first():
             flash("Já existe uma unidade com este CNES.", "danger")
             return render_template("admin/form_unidade.html", unidade=None)
-        db.session.add(UnidadeSaude(cnes=cnes, nome=nome, gestora=gestora))
+        lat = float(lat_str) if lat_str else None
+        lng = float(lng_str) if lng_str else None
+        db.session.add(UnidadeSaude(cnes=cnes, nome=nome, gestora=gestora, latitude=lat, longitude=lng))
         db.session.commit()
         flash("Unidade criada com sucesso.", "success")
         return redirect(url_for("admin.unidades"))
@@ -606,6 +688,10 @@ def editar_unidade(uid):
     if request.method == "POST":
         unidade.nome    = request.form.get("nome", "").strip() or unidade.nome
         unidade.gestora = request.form.get("gestora", "").strip()
+        lat_str = request.form.get("latitude", "").strip()
+        lng_str = request.form.get("longitude", "").strip()
+        unidade.latitude  = float(lat_str) if lat_str else None
+        unidade.longitude = float(lng_str) if lng_str else None
         db.session.commit()
         flash("Unidade atualizada.", "success")
         return redirect(url_for("admin.unidades"))
@@ -641,7 +727,7 @@ def api_unidades():
 
 @admin_bp.route("/doencas")
 @login_required
-@admin_required
+@full_admin_required
 def doencas():
     q        = request.args.get("q", "").strip()
     status_f = request.args.get("status", "")
@@ -718,7 +804,7 @@ def toggle_doenca(did):
 
 @admin_bp.route("/planos")
 @login_required
-@admin_required
+@full_admin_required
 def planos():
     q        = request.args.get("q", "").strip()
     doenca_f = request.args.get("doenca_id", "", type=str)

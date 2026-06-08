@@ -12,7 +12,7 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js', { scope: '/' })
         .then(reg => {
             console.log('[SW] Registrado:', reg.scope);
-            reg.update();
+            reg.update().catch(err => console.warn('[SW] Erro ao atualizar SW:', err));
         })
         .catch(err => console.warn('[SW] Erro ao registrar SW:', err));
 }
@@ -302,6 +302,20 @@ const SyncManager = {
 
         if (btn) { btn.disabled = false; btn.textContent = 'Sincronizar agora'; }
     },
+
+    async prepararOffline() {
+        const btn = document.getElementById('btn-preparar-offline');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Preparando...'; }
+        _definirStatusOfflineCache('loading');
+
+        const n = await _precachePaginasOffline();
+
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '🔄 Atualizar cache offline';
+        }
+        return n;
+    },
 };
 
 // ─────────────────────────────────────────────
@@ -345,6 +359,16 @@ function atualizarStatusRede(online) {
         }
     }
 
+    // Quando fica offline fora de um formulário: mostra modal de ação rápida
+    if (!online && !btnSalvar) {
+        _mostrarModalOfflineCampo();
+    }
+
+    // Quando volta online fora de um formulário: remove modal se aberto
+    if (online && !btnSalvar) {
+        _fecharModalOfflineCampo();
+    }
+
     // Ao voltar online (estava offline antes) OU se há pendentes, sincroniza
     if (online && !_sincronizando) {
         if (_eraOffline) {
@@ -352,6 +376,52 @@ function atualizarStatusRede(online) {
         }
     }
     _eraOffline = !online;
+}
+
+// Modal que aparece automaticamente quando o agente fica sem rede fora de um formulário
+function _mostrarModalOfflineCampo() {
+    if (document.getElementById('modal-offline-campo')) return; // já visível
+
+    const div = document.createElement('div');
+    div.id = 'modal-offline-campo';
+    div.className = 'pwa-modal-overlay';
+    div.innerHTML = `
+        <div class="pwa-modal-card offline-campo-card">
+            <div class="pwa-modal-icon">📴</div>
+            <h3>Sem conexão com a internet</h3>
+            <p>Você está offline. Ainda é possível preencher formulários — eles serão enviados automaticamente quando a conexão voltar.</p>
+            <a href="/agente/hanseniase/novo" class="btn btn-primary btn-xl" style="display:block;margin:.5rem 0;">
+                📋 Novo Formulário — Hanseníase
+            </a>
+            <div id="offline-campo-planos"></div>
+            <button class="pwa-btn-depois" onclick="_fecharModalOfflineCampo()">Fechar</button>
+        </div>
+    `;
+    div.addEventListener('click', e => { if (e.target === div) _fecharModalOfflineCampo(); });
+    document.body.appendChild(div);
+
+    // Tenta carregar planos do cache para mostrar links dos outros formulários
+    caches.open('sivd-v7').then(cache => {
+        const container = document.getElementById('offline-campo-planos');
+        if (!container) return;
+        cache.keys().then(keys => {
+            const avaliacoes = keys.filter(k => k.url && k.url.includes('/agente/avaliacao/'));
+            avaliacoes.forEach(req => {
+                const url = new URL(req.url).pathname;
+                const a = document.createElement('a');
+                a.href = url;
+                a.className = 'btn btn-secondary btn-xl';
+                a.style.cssText = 'display:block;margin:.5rem 0;';
+                a.textContent = '📋 Novo Formulário de Avaliação';
+                container.appendChild(a);
+            });
+        });
+    }).catch(() => {});
+}
+
+function _fecharModalOfflineCampo() {
+    const m = document.getElementById('modal-offline-campo');
+    if (m) m.remove();
 }
 
 async function _sincronizarComFeedback() {
@@ -457,15 +527,101 @@ window.addEventListener('offline', () => atualizarStatusRede(false));
 checarStatusRede();
 
 // Ao carregar a página: se online e há pendentes, sincroniza imediatamente
+// E pré-cacheia as páginas de formulário para uso offline
 document.addEventListener('DOMContentLoaded', async () => {
+    _atualizarIndicadorOfflineCache(); // mostra status atual antes de qualquer fetch
     if (navigator.onLine) {
         const total = await SyncManager.contarOffline();
         if (total > 0) {
             // Pequeno delay para o SW e sessão estabilizarem
             setTimeout(_sincronizarComFeedback, 1500);
         }
+        // Pré-cacheia imediatamente as páginas de formulários (sem delay)
+        _precachePaginasOffline();
     }
 });
+
+// Pré-cacheia as páginas de formulário visitando-as em background (o SW guarda automaticamente)
+async function _precachePaginasOffline() {
+    const paginas = [
+        '/agente/',
+        '/agente/hanseniase/novo',
+    ];
+    // Descobre planos ativos via API para cachear os formulários de avaliação também
+    try {
+        const r = await fetch('/api/planos-ativos', { cache: 'no-store' });
+        if (r.ok) {
+            const data = await r.json();
+            (Array.isArray(data) ? data : []).forEach(p => paginas.push(`/agente/avaliacao/${p.id}/novo`));
+        }
+    } catch { /* sem rede ou endpoint ausente — usa apenas os fixos */ }
+
+    let cached = 0;
+    for (const url of paginas) {
+        try {
+            const resp = await fetch(url, { credentials: 'include', cache: 'no-store' });
+            if (resp.ok && resp.headers.get('content-type')?.includes('text/html')) {
+                const cache = await caches.open('sivd-v9');
+                await cache.put(url, resp);
+                cached++;
+            }
+        } catch { /* ignora erros individuais */ }
+    }
+
+    // Salva status no localStorage para mostrar ao usuário
+    if (cached > 0) {
+        localStorage.setItem('sivd_offline_ready', JSON.stringify({ ts: Date.now(), n: cached }));
+        _atualizarIndicadorOfflineCache(true);
+    } else {
+        _atualizarIndicadorOfflineCache(false);
+    }
+    return cached;
+}
+
+// Atualiza o indicador visual de status de cache offline no dashboard
+function _definirStatusOfflineCache(estado) {
+    const el = document.getElementById('offline-cache-status');
+    const card = document.getElementById('offline-status-card');
+    if (!el) return;
+    if (estado === 'loading') {
+        el.innerHTML = '⏳ Preparando formulários para uso offline...';
+        el.className = 'offline-status-badge offline-status-loading';
+        if (card) card.className = card.className.replace(/offline-card-\w+/g, '') + ' offline-card-loading';
+    }
+}
+
+function _atualizarIndicadorOfflineCache(forcar) {
+    const el = document.getElementById('offline-cache-status');
+    const card = document.getElementById('offline-status-card');
+    if (!el) return;
+
+    const raw = localStorage.getItem('sivd_offline_ready');
+    const ok = forcar === true || (forcar === undefined && !!raw);
+
+    if (ok && raw) {
+        try {
+            const data = JSON.parse(raw);
+            const dt = new Date(data.ts);
+            const hm = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const dmy = dt.toLocaleDateString('pt-BR');
+            el.innerHTML = `✅ Formulários disponíveis offline — última atualização: ${dmy} ${hm}`;
+            el.className = 'offline-status-badge offline-status-ok';
+            if (card) { card.classList.remove('offline-card-no', 'offline-card-loading'); card.classList.add('offline-card-ok'); }
+        } catch {
+            el.innerHTML = '❌ Cache offline não disponível — clique em "Atualizar"';
+            el.className = 'offline-status-badge offline-status-no';
+            if (card) { card.classList.remove('offline-card-ok', 'offline-card-loading'); card.classList.add('offline-card-no'); }
+        }
+    } else if (forcar === false) {
+        el.innerHTML = '❌ Não foi possível preparar o cache offline — tente novamente com conexão';
+        el.className = 'offline-status-badge offline-status-no';
+        if (card) { card.classList.remove('offline-card-ok', 'offline-card-loading'); card.classList.add('offline-card-no'); }
+    } else {
+        el.innerHTML = '⚠️ Formulários não preparados para uso offline';
+        el.className = 'offline-status-badge offline-status-warn';
+        if (card) { card.classList.remove('offline-card-ok', 'offline-card-loading'); card.classList.add('offline-card-no'); }
+    }
+}
 
 // Verifica pendentes periodicamente (a cada 30s) para caso o 'online' event não dispare
 setInterval(async () => {

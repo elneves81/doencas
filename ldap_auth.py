@@ -160,7 +160,7 @@ def obter_ou_criar_usuario(dados_ldap: dict) -> Usuario:
         usuario.username      = username_norm
         usuario.nome_completo = dados_ldap["nome_completo"]
         usuario.email         = dados_ldap["email"]
-        usuario.perfil        = dados_ldap["perfil"]
+        # NÃO sobrescreve o perfil — respeita o perfil definido manualmente no sistema
 
     usuario.ultimo_acesso = datetime.utcnow()
     db.session.commit()

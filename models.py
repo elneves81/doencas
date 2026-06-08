@@ -1,6 +1,7 @@
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
+from triagem_doacao import avaliar_triagem_doacao, is_doacao_sangue_code
 
 db = SQLAlchemy()
 
@@ -12,7 +13,7 @@ class Usuario(UserMixin, db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False)
     nome_completo = db.Column(db.String(200), nullable=False)
     email = db.Column(db.String(150))
-    perfil = db.Column(db.String(20), nullable=False, default="agente")  # superadmin | admin | agente
+    perfil = db.Column(db.String(20), nullable=False, default="agente")  # superadmin | admin | coordenador | agente
     ativo = db.Column(db.Boolean, default=True)
     unidade_saude = db.Column(db.String(200))
     senha_hash = db.Column(db.String(256))  # fallback local sem LDAP
@@ -29,6 +30,15 @@ class Usuario(UserMixin, db.Model):
         return self.perfil == "superadmin"
 
     def is_admin(self):
+        """True para qualquer perfil com acesso ao painel administrativo."""
+        return self.perfil in ("admin", "superadmin", "coordenador")
+
+    def is_coordenador(self):
+        """True apenas para coordenador de unidade."""
+        return self.perfil == "coordenador"
+
+    def is_full_admin(self):
+        """True para admin e superadmin (exclui coordenador)."""
         return self.perfil in ("admin", "superadmin")
 
 
@@ -97,14 +107,16 @@ class FormularioHanseniase(db.Model):
     criado_em = db.Column(db.DateTime, default=datetime.now)
 
     def calcular_suspeicao(self):
-        campos = [
+        # Perguntas 1-13 valem 1 ponto; pergunta 14 (histórico familiar) vale 2 pontos
+        campos_simples = [
             self.dormencia_maos_pes, self.formigamentos, self.areas_adormecidas_pele,
             self.caimbras, self.sensacao_picadas, self.manchas_pele, self.dor_nervos,
             self.carocos_corpo, self.inchaço_maos_pes, self.inchaco_resto,
             self.fraqueza_maos, self.fraqueza_pes, self.perda_cilios_sobrancelhas,
-            self.historico_familiar
         ]
-        total = sum(1 for c in campos if c)
+        total = sum(1 for c in campos_simples if c)
+        if self.historico_familiar:
+            total += 2  # peso 2
         self.total_positivos = total
         if total == 0:
             self.nivel_suspeicao = "nenhum"
@@ -149,6 +161,14 @@ class AvaliacaoDoenca(db.Model):
         """Calcula suspeição baseado nas respostas booleanas."""
         import json as _json
         respostas = _json.loads(self.dados_json) if self.dados_json else {}
+
+        # Fluxo especial: triagem de aptidao para doacao de sangue.
+        if is_doacao_sangue_code(self.doenca):
+            triagem = avaliar_triagem_doacao(respostas)
+            self.total_positivos = triagem["total_bloqueios"]
+            self.nivel_suspeicao = triagem["nivel_suspeicao"]
+            return self.nivel_suspeicao
+
         bool_qs = [p for p in perguntas if p.get("tipo") == "boolean"]
         if not bool_qs:
             self.total_positivos = 0
@@ -225,6 +245,8 @@ class UnidadeSaude(db.Model):
     gestora    = db.Column(db.String(300))
     ativo      = db.Column(db.Boolean, default=True)
     criado_em  = db.Column(db.DateTime, default=datetime.now)
+    latitude   = db.Column(db.Float, nullable=True)
+    longitude  = db.Column(db.Float, nullable=True)
 
     def __repr__(self):
         return f"<UnidadeSaude {self.cnes} {self.nome}>"

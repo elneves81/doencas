@@ -60,8 +60,10 @@ def create_app(config_class=Config):
     def offline_page():
         return render_template('offline.html')
 
-    with app.app_context():
-        db.create_all()
+    # Evita conflito com Alembic: criar tabelas automaticamente apenas quando explicitamente habilitado.
+    if app.config.get("AUTO_CREATE_TABLES"):
+        with app.app_context():
+            db.create_all()
 
     return app
 
